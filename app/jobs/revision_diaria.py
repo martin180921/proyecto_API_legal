@@ -41,7 +41,9 @@ logger = logging.getLogger("api_legal.revision_diaria")
 
 
 def _conector_por_defecto() -> FuenteConsulta:
-    return RamaJudicial(contacto=settings.contacto_fuente)
+    return RamaJudicial(
+        contacto=settings.contacto_fuente, intervalo=settings.fuente_intervalo
+    )
 
 
 def correr(

@@ -85,6 +85,12 @@ class Settings(BaseSettings):
     # (`.env` local, variable de Railway).
     contacto_fuente: str = ""
 
+    # Segundos mínimos entre dos peticiones del conector a la Rama. El 1 s
+    # original dejó 6 de 8 corridas del cron caídas por un 403 hacia el
+    # minuto 1 (23 oct–4 nov 2026); 2 s baja la presión a la mitad. Se puede
+    # ajustar desde el entorno (`FUENTE_INTERVALO`) sin volver a desplegar código.
+    fuente_intervalo: float = 2.0
+
     # Radicado que el canario (`app/jobs/canario.py`) consulta cada día para
     # comprobar que la Rama sigue respondiendo con la forma que el conector
     # espera. Es el del spike P4 —ya público en los fixtures—, un proceso
