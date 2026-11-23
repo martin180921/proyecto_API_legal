@@ -91,6 +91,13 @@ class Settings(BaseSettings):
     # ajustar desde el entorno (`FUENTE_INTERVALO`) sin volver a desplegar código.
     fuente_intervalo: float = 2.0
 
+    # Pausa (segundos) antes del único reintento tras un 403/429 de la Rama.
+    # El 403 de las corridas del cron fue transitorio y cayó casi siempre sobre
+    # el último expediente; esperar y reintentar una vez evita cerrar el
+    # circuito (y poner el cron en rojo) por un tope pasajero. 0 = sin pausa:
+    # el primer rechazo abre el circuito. Ajustable con `FUENTE_ESPERA_RECHAZO`.
+    fuente_espera_rechazo: float = 120.0
+
     # Radicado que el canario (`app/jobs/canario.py`) consulta cada día para
     # comprobar que la Rama sigue respondiendo con la forma que el conector
     # espera. Es el del spike P4 —ya público en los fixtures—, un proceso

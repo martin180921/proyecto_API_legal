@@ -318,9 +318,9 @@ def test_fallo_de_transporte_se_reintenta_y_luego_falla():
 
 
 @pytest.mark.parametrize("status", [403, 429])
-def test_rechazo_abre_el_circuito_y_no_se_reintenta(status):
+def test_rechazo_sin_pausa_abre_el_circuito_y_no_se_reintenta(status):
     h = _router({"/api/v2/Procesos/Consulta/NumeroRadicacion": (status, {})})
-    c, _ = _conector(h)
+    c, _ = _conector(h, espera_rechazo=0)  # 0 = sin pausa: el primer rechazo abre
     with pytest.raises(FuenteRechazo):
         c.resolver(RADICADO)
     assert c.circuito_abierto and len(h.llamadas) == 1
@@ -330,6 +330,71 @@ def test_rechazo_abre_el_circuito_y_no_se_reintenta(status):
     with pytest.raises(FuenteNoDisponible):
         c.consultar(ID_PROCESO, None)
     assert len(h.llamadas) == 1
+
+
+_BUSQUEDA = "/api/v2/Procesos/Consulta/NumeroRadicacion"
+
+
+@pytest.mark.parametrize("status", [403, 429])
+def test_rechazo_pausa_y_reintenta_una_vez_y_la_corrida_sigue(status, caplog):
+    """Camino feliz de la reanudación: 403/429 y luego 200 — el circuito sigue
+    cerrado, la petición se completa y la pausa queda en el log y el contador."""
+    h = _router({_BUSQUEDA: [(status, {}), (200, {"procesos": []})]})
+    c, reloj = _conector(h, espera_rechazo=120.0)
+    with caplog.at_level("WARNING", logger="api_legal.rama_judicial"):
+        assert c.resolver(RADICADO) == []
+    assert len(h.llamadas) == 2
+    assert not c.circuito_abierto
+    assert c.pausas_rechazo == 1
+    assert 120.0 in reloj.pausas
+    assert any("pausa de 120 s" in m for m in caplog.messages)
+    # La corrida sigue: la siguiente operación sale a la red con normalidad.
+    assert c.resolver(RADICADO) == []
+    assert len(h.llamadas) == 3
+
+
+def test_dos_rechazos_seguidos_abren_el_circuito():
+    """Error principal: la fuente insiste tras la pausa — se abre como siempre
+    y nada más sale a la red."""
+    h = _router({_BUSQUEDA: (403, {})})
+    c, reloj = _conector(h, espera_rechazo=120.0)
+    with pytest.raises(FuenteRechazo, match="403"):
+        c.resolver(RADICADO)
+    assert len(h.llamadas) == 2  # el original y un único reintento
+    assert c.circuito_abierto
+    assert c.pausas_rechazo == 1
+    assert reloj.pausas.count(120.0) == 1
+    with pytest.raises(FuenteNoDisponible, match="circuito abierto"):
+        c.resolver(RADICADO)
+    assert len(h.llamadas) == 2
+
+
+def test_el_cupo_de_pausas_por_corrida_se_agota():
+    h = _router({_BUSQUEDA: [(403, {}), (200, {"procesos": []}), (403, {}), (200, {"procesos": []}), (403, {})]})
+    c, _ = _conector(h, espera_rechazo=10.0, max_pausas_rechazo=2)
+    c.resolver(RADICADO)
+    c.resolver(RADICADO)
+    assert c.pausas_rechazo == 2 and not c.circuito_abierto
+    with pytest.raises(FuenteRechazo):  # tercer rechazo: sin cupo, abre sin pausar
+        c.resolver(RADICADO)
+    assert c.circuito_abierto and c.pausas_rechazo == 2
+
+
+def test_la_pausa_respeta_retry_after_con_tope():
+    h = _router({_BUSQUEDA: [(429, httpx.Response(429, headers={"Retry-After": "200"})), (200, {"procesos": []})]})
+    c, reloj = _conector(h, espera_rechazo=120.0)
+    c.resolver(RADICADO)
+    assert 200.0 in reloj.pausas
+    h = _router({_BUSQUEDA: [(429, httpx.Response(429, headers={"Retry-After": "9999"})), (200, {"procesos": []})]})
+    c, reloj = _conector(h, espera_rechazo=120.0)
+    c.resolver(RADICADO)
+    assert 300.0 in reloj.pausas  # tope
+
+
+def test_la_pausa_no_gasta_el_presupuesto_de_la_operacion():
+    h = _router({_BUSQUEDA: [(403, {}), (200, {"procesos": []})]})
+    c, _ = _conector(h, espera_rechazo=120.0, presupuesto=60.0)
+    assert c.resolver(RADICADO) == []  # sin la salvedad, 120 s > 60 s de presupuesto
 
 
 def test_fallos_seguidos_abren_el_circuito():

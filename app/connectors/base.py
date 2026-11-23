@@ -122,6 +122,12 @@ class FuenteConsulta(ABC):
         el resto de la corrida como `no_verificado` sin intentarlo."""
         return False
 
+    @property
+    def pausas_rechazo(self) -> int:
+        """Cuántas veces el conector pausó y reintentó tras un 403/429 en esta
+        corrida (0 si no aplica). El job lo deja en su línea final."""
+        return 0
+
     def close(self) -> None:
         """Libera lo que el conector tenga abierto (cliente HTTP). El job lo
         llama al terminar la corrida."""

@@ -33,6 +33,24 @@ def test_corrida_normal_sale_con_0_y_cierra_el_conector(db_session, engine, org,
     assert "corrida terminada" in caplog.text
 
 
+def test_corrida_que_se_recupero_de_un_rechazo_sale_con_0_y_deja_la_pausa_en_el_log(
+    db_session, engine, org, caplog  # noqa: F811
+):
+    """Reanudación tras 403: el conector pausó, reintentó y el circuito siguió
+    cerrado → la corrida sale con 0 (EXITED), y la pausa queda visible."""
+    _expediente(db_session, org)
+
+    class FuenteReanudada(FuenteCierra):
+        pausas_rechazo = 1
+
+    with caplog.at_level(logging.INFO):
+        assert _correr(db_session, engine, FuenteReanudada()) == 0
+    registro = next(r for r in caplog.records if "corrida terminada" in r.getMessage())
+    assert registro.pausas_rechazo == 1
+    assert registro.circuito_abierto is False
+    assert registro.levelno == logging.INFO
+
+
 def test_circuito_abierto_sale_con_1(db_session, engine, org):  # noqa: F811
     _expediente(db_session, org)
     f = FuenteCierra()

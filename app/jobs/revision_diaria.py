@@ -42,7 +42,9 @@ logger = logging.getLogger("api_legal.revision_diaria")
 
 def _conector_por_defecto() -> FuenteConsulta:
     return RamaJudicial(
-        contacto=settings.contacto_fuente, intervalo=settings.fuente_intervalo
+        contacto=settings.contacto_fuente,
+        intervalo=settings.fuente_intervalo,
+        espera_rechazo=settings.fuente_espera_rechazo,
     )
 
 
@@ -71,6 +73,7 @@ def correr(
         fuente.close()
 
     por_resultado = {r.value: n for r, n in resumen.por_resultado.items()}
+    pausas = fuente.pausas_rechazo
     logger.log(
         logging.ERROR if resumen.circuito_abierto else logging.INFO,
         "revision_diaria: corrida terminada",
@@ -80,6 +83,7 @@ def correr(
             "por_resultado": por_resultado,
             "no_consultables": resumen.no_consultables,
             "circuito_abierto": resumen.circuito_abierto,
+            "pausas_rechazo": pausas,
         },
     )
     return 1 if resumen.circuito_abierto else 0
