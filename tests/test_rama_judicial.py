@@ -354,24 +354,52 @@ def test_rechazo_pausa_y_reintenta_una_vez_y_la_corrida_sigue(status, caplog):
 
 
 def test_dos_rechazos_seguidos_abren_el_circuito():
-    """Error principal: la fuente insiste tras la pausa — se abre como siempre
-    y nada más sale a la red."""
+    """Error principal: la fuente insiste tras las pausas (escalonadas: 120 s y
+    240 s) — se abre como siempre y nada más sale a la red."""
     h = _router({_BUSQUEDA: (403, {})})
     c, reloj = _conector(h, espera_rechazo=120.0)
     with pytest.raises(FuenteRechazo, match="403"):
         c.resolver(RADICADO)
-    assert len(h.llamadas) == 2  # el original y un único reintento
+    assert len(h.llamadas) == 3  # el original y dos reintentos
     assert c.circuito_abierto
-    assert c.pausas_rechazo == 1
-    assert reloj.pausas.count(120.0) == 1
+    assert c.pausas_rechazo == 2
+    assert reloj.pausas == [120.0, 240.0]
     with pytest.raises(FuenteNoDisponible, match="circuito abierto"):
         c.resolver(RADICADO)
-    assert len(h.llamadas) == 2
+    assert len(h.llamadas) == 3
+
+
+def test_un_segundo_403_tras_la_primera_pausa_ya_no_cierra_el_circuito():
+    """Caso del 2026-11-27: el reintento a los 120 s recibió otro 403; con la
+    pausa escalonada el tercer intento (a los 240 s) pasa y la corrida sigue."""
+    h = _router({_BUSQUEDA: [(403, {}), (403, {}), (200, {"procesos": []})]})
+    c, reloj = _conector(h, espera_rechazo=120.0)
+    assert c.resolver(RADICADO) == []
+    assert not c.circuito_abierto
+    assert reloj.pausas == [120.0, 240.0]
+
+
+def test_pausa_preventiva_cada_lote_de_peticiones():
+    """La Rama da 403 a la petición 71: parar antes de llegar evita el rechazo."""
+    h = _router({_BUSQUEDA: (200, {"procesos": []})})
+    c, reloj = _conector(h, intervalo=0.0, lote=3, pausa_lote=180.0)
+    for _ in range(7):
+        c.resolver(RADICADO)
+    assert reloj.pausas == [180.0, 180.0]  # antes de la 4.ª y de la 7.ª petición
+    assert len(h.llamadas) == 7
+
+
+def test_sin_lote_no_hay_pausa_preventiva():
+    h = _router({_BUSQUEDA: (200, {"procesos": []})})
+    c, reloj = _conector(h, intervalo=0.0, lote=0)
+    for _ in range(100):
+        c.resolver(RADICADO)
+    assert 180.0 not in reloj.pausas
 
 
 def test_el_cupo_de_pausas_por_corrida_se_agota():
     h = _router({_BUSQUEDA: [(403, {}), (200, {"procesos": []}), (403, {}), (200, {"procesos": []}), (403, {})]})
-    c, _ = _conector(h, espera_rechazo=10.0, max_pausas_rechazo=2)
+    c, _ = _conector(h, espera_rechazo=10.0, max_pausas_rechazo=2, max_reintentos_rechazo=1)
     c.resolver(RADICADO)
     c.resolver(RADICADO)
     assert c.pausas_rechazo == 2 and not c.circuito_abierto

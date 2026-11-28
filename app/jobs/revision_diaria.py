@@ -45,6 +45,8 @@ def _conector_por_defecto() -> FuenteConsulta:
         contacto=settings.contacto_fuente,
         intervalo=settings.fuente_intervalo,
         espera_rechazo=settings.fuente_espera_rechazo,
+        lote=settings.fuente_lote,
+        pausa_lote=settings.fuente_pausa_lote,
     )
 
 

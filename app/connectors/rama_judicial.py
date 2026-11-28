@@ -140,7 +140,10 @@ class RamaJudicial(FuenteConsulta):
         reintentos: int = 2,
         espera_reintento: float = 2.0,
         espera_rechazo: float = 120.0,
-        max_pausas_rechazo: int = 2,
+        lote: int = 0,
+        pausa_lote: float = 180.0,
+        max_pausas_rechazo: int = 4,
+        max_reintentos_rechazo: int = 2,
         max_fallos_seguidos: int = 5,
         presupuesto: float = 60.0,
         max_paginas: int = 50,
@@ -156,7 +159,11 @@ class RamaJudicial(FuenteConsulta):
         self._reintentos = reintentos
         self._espera = espera_reintento
         self._espera_rechazo = espera_rechazo
+        self._lote = lote
+        self._pausa_lote = pausa_lote
+        self._en_lote = 0
         self._max_pausas_rechazo = max_pausas_rechazo
+        self._max_reintentos_rechazo = max_reintentos_rechazo
         self._pausas_rechazo = 0
         self._max_fallos = max_fallos_seguidos
         self._presupuesto = presupuesto
@@ -310,14 +317,16 @@ class RamaJudicial(FuenteConsulta):
     ) -> Any:
         intentos = self._reintentos + 1
         fallos = 0  # transporte o 5xx de esta petición
-        rechazada = False  # ya se pausó una vez por un 403/429 en esta petición
+        rechazos = 0  # pausas ya hechas por un 403/429 en esta petición
         while True:
             if self._abierto:
                 raise FuenteNoDisponible(f"circuito abierto: {self._abierto}")
             if self._limite is not None and self._reloj() >= self._limite:
                 raise FuenteNoDisponible("presupuesto de tiempo agotado")
+            self._respetar_lote()
             self._esperar_turno()
             try:
+                self._en_lote += 1
                 resp = self._client.get(self._base + ruta, params=params)
             except httpx.TransportError as e:
                 self._registrar_fallo(f"{type(e).__name__}")
@@ -330,7 +339,7 @@ class RamaJudicial(FuenteConsulta):
             if resp.status_code in _RECHAZO:
                 motivo = f"HTTP {resp.status_code} en {ruta}"
                 if (
-                    rechazada
+                    rechazos >= self._max_reintentos_rechazo
                     or self._espera_rechazo <= 0
                     or self._pausas_rechazo >= self._max_pausas_rechazo
                 ):
@@ -338,8 +347,8 @@ class RamaJudicial(FuenteConsulta):
                     # el circuito se abre y no sale nada más a la red.
                     self._abierto = motivo
                     raise FuenteRechazo(motivo)
-                self._pausar_por_rechazo(resp, motivo)
-                rechazada = True
+                rechazos += 1
+                self._pausar_por_rechazo(resp, motivo, rechazos)
                 continue
             if resp.status_code >= 500:
                 self._registrar_fallo(f"HTTP {resp.status_code}")
@@ -362,18 +371,25 @@ class RamaJudicial(FuenteConsulta):
             self._fallos_seguidos = 0
             return datos
 
-    def _pausar_por_rechazo(self, resp: httpx.Response, motivo: str) -> None:
-        """Pausa larga antes del único reintento tras un 403/429.
+    def _pausar_por_rechazo(
+        self, resp: httpx.Response, motivo: str, intento: int = 1
+    ) -> None:
+        """Pausa larga antes de reintentar tras un 403/429 (escalonada).
 
         En las corridas reales el 403 fue transitorio (la del día siguiente
         pasó) y cayó casi siempre al final de la corrida; cerrar el circuito a
         la primera costaba el expediente y dejaba el cron en rojo. Se espera
-        `espera_rechazo` (o el `Retry-After` si es mayor, con tope) y se pide
-        **una vez más** la misma petición: si vuelve a rechazar, el circuito se
-        abre como siempre. El cupo por corrida (`max_pausas_rechazo`) acota el
+        `espera_rechazo` x intento (o el `Retry-After` si es mayor, con tope) y
+        se pide otra vez la misma petición, hasta `max_reintentos_rechazo`
+        veces: si sigue rechazando, el circuito se abre como siempre. El cupo por corrida (`max_pausas_rechazo`) acota el
         tiempo total y evita martillear una fuente que insiste.
         """
-        espera = self._espera_rechazo
+        # Escalonada: 120 s, 240 s... (tope 300 s). El 2026-11-27 un único
+        # reintento a los 120 s volvió a recibir 403 y cerró el circuito.
+        espera = min(
+            self._espera_rechazo * intento,
+            max(self._espera_rechazo, _ESPERA_RECHAZO_TOPE),
+        )
         retry_after = resp.headers.get("Retry-After", "")
         if retry_after.strip().isdigit():
             espera = max(espera, min(float(retry_after), _ESPERA_RECHAZO_TOPE))
@@ -383,9 +399,30 @@ class RamaJudicial(FuenteConsulta):
             motivo, espera, self._pausas_rechazo, self._max_pausas_rechazo,
         )
         self._dormir(espera)
+        self._en_lote = 0  # tras esperar, la ventana de la fuente se reinicia
         if self._limite is not None:
             # La pausa no cuenta contra el presupuesto de la operación.
             self._limite += espera
+
+    def _respetar_lote(self) -> None:
+        """Pausa preventiva cada `lote` peticiones.
+
+        La Rama rechaza (403) la petición 71 de una misma IP dentro de una
+        ventana de minutos, sin importar el ritmo (medido el 2026-11-28 con
+        1 cliente a 2 s: 70 en 200 y la 71 en 403, desde el PC y desde Railway).
+        Parar `pausa_lote` s antes de llegar al tope evita el 403 en vez de
+        pagarlo con el expediente. 0 = sin pausas preventivas.
+        """
+        if self._lote <= 0 or self._en_lote < self._lote:
+            return
+        logger.info(
+            "conector: %d peticiones en el lote; pausa preventiva de %.0f s",
+            self._en_lote, self._pausa_lote,
+        )
+        self._dormir(self._pausa_lote)
+        self._en_lote = 0
+        if self._limite is not None:
+            self._limite += self._pausa_lote
 
     def _registrar_fallo(self, motivo: str) -> None:
         self._fallos_seguidos += 1

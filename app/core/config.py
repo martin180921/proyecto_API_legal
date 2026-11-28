@@ -98,6 +98,14 @@ class Settings(BaseSettings):
     # el primer rechazo abre el circuito. Ajustable con `FUENTE_ESPERA_RECHAZO`.
     fuente_espera_rechazo: float = 120.0
 
+    # Pausa preventiva: cada `fuente_lote` peticiones el conector espera
+    # `fuente_pausa_lote` s. Medido el 2026-11-28 (desde el PC y desde
+    # Railway, a 2 s): la Rama da 403 a la petición 71 de una IP en pocos
+    # minutos, sin importar el ritmo; las corridas de ~75 peticiones la
+    # topaban todos los días. 0 = sin pausas preventivas.
+    fuente_lote: int = 60
+    fuente_pausa_lote: float = 180.0
+
     # Radicado que el canario (`app/jobs/canario.py`) consulta cada día para
     # comprobar que la Rama sigue respondiendo con la forma que el conector
     # espera. Es el del spike P4 —ya público en los fixtures—, un proceso
