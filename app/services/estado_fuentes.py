@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.dias_habiles import ZONA_BOGOTA, es_dia_habil
 from app.models.expediente import Expediente
 from app.models.revision import ResultadoRevision, Revision
 from app.schemas.estado_fuentes import (
@@ -17,8 +18,6 @@ from app.schemas.estado_fuentes import (
 )
 
 
-# Colombia es UTC-5 todo el año (sin horario de verano).
-_COLOMBIA = timezone(timedelta(hours=-5))
 # El cron corre a las 06:00 COT de lunes a viernes; hasta las 09:00 COT no se
 # da por faltante la del día (Railway retrasa unos minutos y la corrida puede
 # durar varios con las pausas del conector).
@@ -28,15 +27,15 @@ _HORA_LIMITE_COT = 9
 def corrida_esperada_para(ahora: datetime) -> date:
     """Día de la última corrida que ya debería existir en `ahora`.
 
-    Solo lunes a viernes: así corre el cron hoy, festivos incluidos (corre en
-    festivo y es inocuo). Cuando `app/core/dias_habiles.py` esté en `main`,
-    este es el único sitio que cambia si se quiere dejar de esperar corridas
-    en festivos."""
-    local = ahora.astimezone(_COLOMBIA)
+    Solo días hábiles de Colombia (`app/core/dias_habiles.py`). El cron hoy
+    también corre en festivos y es inocuo: una corrida en festivo nunca da
+    vencida (es posterior a la esperada); lo que se evita es dar la alarma
+    porque un festivo no corrió algo que nadie espera."""
+    local = ahora.astimezone(ZONA_BOGOTA)
     dia = local.date()
     if local.hour < _HORA_LIMITE_COT:
         dia -= timedelta(days=1)
-    while dia.weekday() >= 5:
+    while not es_dia_habil(dia):
         dia -= timedelta(days=1)
     return dia
 
@@ -45,7 +44,7 @@ def esta_vencida(iniciada_en: datetime | None, ahora: datetime) -> bool:
     esperada = corrida_esperada_para(ahora)
     if iniciada_en is None:
         return True
-    return iniciada_en.astimezone(_COLOMBIA).date() < esperada
+    return iniciada_en.astimezone(ZONA_BOGOTA).date() < esperada
 
 
 def obtener(

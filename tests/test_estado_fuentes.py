@@ -203,3 +203,14 @@ def test_servicio_marca_vencida_la_corrida_de_ayer_con_reloj_inyectado(db_sessio
     # El mismo día de la corrida, a media mañana: al día.
     resp = estado_fuentes.obtener(db_session, org, 50, 0, ahora=_utc(2026, 10, 6, 16))
     assert resp.vencida is False
+
+
+def test_un_festivo_no_espera_corrida():
+    # Lunes 2026-10-12 (Día de la Raza): a media mañana la esperada sigue siendo
+    # la del viernes 9, y el martes 13 antes de las 9:00 COT también.
+    assert corrida_esperada_para(_utc(2026, 10, 12, 16)) == date(2026, 10, 9)
+    assert corrida_esperada_para(_utc(2026, 10, 13, 13)) == date(2026, 10, 9)
+    assert corrida_esperada_para(_utc(2026, 10, 13, 15)) == date(2026, 10, 13)
+    # La corrida del viernes no está vencida el festivo; una corrida en festivo tampoco.
+    assert esta_vencida(_utc(2026, 10, 9, 11), _utc(2026, 10, 12, 16)) is False
+    assert esta_vencida(_utc(2026, 10, 12, 11), _utc(2026, 10, 12, 16)) is False
