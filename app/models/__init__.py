@@ -7,3 +7,4 @@ from app.models.parte import Parte  # noqa: F401
 from app.models.proceso_fuente import ProcesoFuente  # noqa: F401
 from app.models.revision import Revision  # noqa: F401
 from app.models.actuacion import Actuacion  # noqa: F401
+from app.models.notificacion import Notificacion  # noqa: F401
