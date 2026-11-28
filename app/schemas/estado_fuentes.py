@@ -38,7 +38,7 @@ class EstadoFuentesResponse(BaseModel):
     # `None` mientras el job no haya corrido nunca para esta organización.
     ultima_corrida: CorridaResumen | None
     # `True` si la última corrida no es de la del último día en que el cron
-    # debía haber corrido (lunes a viernes, 06:00 COT, con 3 h de margen), o si
+    # debía haber corrido (día hábil de Colombia, 06:00 COT, con 3 h de margen), o si
     # no hay ninguna: es la diferencia entre «todo sin novedad hoy» y «hoy no
     # corrió nada y esto es lo de ayer». Una corrida del día con todo
     # `no_verificado` NO es vencida: eso lo cuentan `resultados`.
