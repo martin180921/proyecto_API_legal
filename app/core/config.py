@@ -77,6 +77,22 @@ class Settings(BaseSettings):
     # (abajo) — mismo criterio que ya evita este proyecto con `database_url`.
     cors_origenes: str = ""
 
+    # Alertas por correo (Etapa Resultado, regla 7). APAGADAS por defecto: P5
+    # sigue abierta y el sistema no afirma cosas con consecuencias legales al
+    # abogado hasta cerrarla (ver la nota «Secuencia de tareas tras P5»).
+    # `alertas_destino_forzado`: si se define, TODO correo va a esa dirección y
+    # no al responsable (modo de prueba: solo Martin). `alertas_proveedor`:
+    # `consola` solo registra que enviaría (sin cuerpo); `smtp` envía de verdad.
+    alertas_activas: bool = False
+    alertas_proveedor: str = "consola"
+    alertas_destino_forzado: str = ""
+    alertas_ventana_dias: int = 2
+    smtp_host: str = ""
+    smtp_puerto: int = 587
+    smtp_usuario: str = ""
+    smtp_contrasena: str = ""
+    smtp_remitente: str = ""
+
     # Correo de contacto que el conector de la Rama Judicial añade a su
     # `User-Agent` (`api-legal-revisor/1.0 (+mailto:…)`): si la fuente se
     # molesta por el tráfico, tiene a quién escribir en vez de bloquear la IP.
