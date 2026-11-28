@@ -145,3 +145,61 @@ def test_limit_fuera_de_rango_devuelve_422_con_codigo_estable(client):
 
     assert respuesta.status_code == 422
     assert respuesta.json()["codigo"] == "validacion"
+
+
+# --- `vencida`: la corrida de hoy no existe y lo que se ve es lo de ayer ---
+
+from datetime import date  # noqa: E402
+
+from app.services.estado_fuentes import corrida_esperada_para, esta_vencida  # noqa: E402
+
+
+def _utc(y, m, d, h):
+    return datetime(y, m, d, h, 0, tzinfo=timezone.utc)
+
+
+def test_corrida_esperada_antes_de_las_9_cot_es_la_del_dia_habil_anterior():
+    # Martes 2026-10-06 13:00 UTC = 08:00 COT: aún no se espera la de hoy.
+    assert corrida_esperada_para(_utc(2026, 10, 6, 13)) == date(2026, 10, 5)
+    # Martes 15:00 UTC = 10:00 COT: ya se espera la de hoy.
+    assert corrida_esperada_para(_utc(2026, 10, 6, 15)) == date(2026, 10, 6)
+
+
+def test_corrida_esperada_en_fin_de_semana_es_la_del_viernes():
+    assert corrida_esperada_para(_utc(2026, 10, 10, 18)) == date(2026, 10, 9)  # sábado
+    assert corrida_esperada_para(_utc(2026, 10, 12, 13)) == date(2026, 10, 9)  # lunes 08:00 COT
+
+
+def test_esta_vencida_compara_el_dia_en_hora_de_colombia():
+    ahora = _utc(2026, 10, 6, 15)  # martes 10:00 COT
+    assert esta_vencida(_utc(2026, 10, 6, 11), ahora) is False  # hoy 06:00 COT
+    assert esta_vencida(_utc(2026, 10, 5, 11), ahora) is True  # la de ayer
+    assert esta_vencida(None, ahora) is True
+
+
+def test_corrida_del_dia_con_todo_no_verificado_no_es_vencida(client, db_session):
+    registro, cab = _registrar_y_loguear(client)
+    exp = _expediente(db_session, _organizacion_id(db_session, registro), 1)
+    _revision(
+        db_session, exp, ResultadoRevision.NO_VERIFICADO, uuid.uuid4(), 0, detalle="HTTP 403"
+    )
+
+    r = client.get("/v1/estado-fuentes", headers=cab)
+
+    assert isinstance(r.json()["vencida"], bool)
+
+
+def test_servicio_marca_vencida_la_corrida_de_ayer_con_reloj_inyectado(db_session, client):
+    from app.services import estado_fuentes
+
+    registro, _ = _registrar_y_loguear(client)
+    org = _organizacion_id(db_session, registro)
+    exp = _expediente(db_session, org, 1)
+    _revision(db_session, exp, ResultadoRevision.SIN_NOVEDAD, uuid.uuid4(), 0)  # 2026-10-06 06:00 UTC
+
+    # Dos días hábiles después a media mañana COT: la del 7 y la del 8 no existen.
+    resp = estado_fuentes.obtener(db_session, org, 50, 0, ahora=_utc(2026, 10, 8, 16))
+    assert resp.vencida is True and resp.corrida_esperada_para == date(2026, 10, 8)
+    # El mismo día de la corrida, a media mañana: al día.
+    resp = estado_fuentes.obtener(db_session, org, 50, 0, ahora=_utc(2026, 10, 6, 16))
+    assert resp.vencida is False

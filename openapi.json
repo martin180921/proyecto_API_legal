@@ -510,6 +510,219 @@
         }
       }
     },
+    "/v1/expedientes/{expediente_id}/actuaciones": {
+      "get": {
+        "tags": [
+          "seguimiento"
+        ],
+        "summary": "Listar Actuaciones",
+        "operationId": "listar_actuaciones",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "expediente_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Expediente Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActuacionListaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/expedientes/{expediente_id}/revisiones": {
+      "get": {
+        "tags": [
+          "seguimiento"
+        ],
+        "summary": "Listar Revisiones",
+        "operationId": "listar_revisiones",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "expediente_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Expediente Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevisionListaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/expedientes/{expediente_id}/historial": {
+      "get": {
+        "tags": [
+          "seguimiento"
+        ],
+        "summary": "Obtener Historial",
+        "operationId": "obtener_historial",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "expediente_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Expediente Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistorialResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/usuarios": {
       "get": {
         "tags": [
@@ -600,6 +813,143 @@
   },
   "components": {
     "schemas": {
+      "ActuacionListaResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActuacionResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "ActuacionListaResponse"
+      },
+      "ActuacionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "proceso_fuente_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Proceso Fuente Id"
+          },
+          "id_externo": {
+            "type": "integer",
+            "title": "Id Externo"
+          },
+          "consecutivo": {
+            "type": "integer",
+            "title": "Consecutivo"
+          },
+          "fecha_actuacion": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fecha Actuacion"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "anotacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anotacion"
+          },
+          "fecha_inicial": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Inicial"
+          },
+          "fecha_final": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Final"
+          },
+          "fecha_registro": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Registro"
+          },
+          "con_documentos": {
+            "type": "boolean",
+            "title": "Con Documentos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "proceso_fuente_id",
+          "id_externo",
+          "consecutivo",
+          "fecha_actuacion",
+          "tipo",
+          "anotacion",
+          "fecha_inicial",
+          "fecha_final",
+          "fecha_registro",
+          "con_documentos"
+        ],
+        "title": "ActuacionResponse"
+      },
+      "ClaseEventoHistorial": {
+        "type": "string",
+        "enum": [
+          "actuacion",
+          "revision",
+          "auditoria"
+        ],
+        "title": "ClaseEventoHistorial"
+      },
       "ConteoResultados": {
         "properties": {
           "con_novedad": {
@@ -673,6 +1023,15 @@
               }
             ]
           },
+          "vencida": {
+            "type": "boolean",
+            "title": "Vencida"
+          },
+          "corrida_esperada_para": {
+            "type": "string",
+            "format": "date",
+            "title": "Corrida Esperada Para"
+          },
           "no_verificados": {
             "items": {
               "$ref": "#/components/schemas/ExpedienteNoVerificado"
@@ -696,6 +1055,8 @@
         "type": "object",
         "required": [
           "ultima_corrida",
+          "vencida",
+          "corrida_esperada_para",
           "no_verificados",
           "no_verificados_total",
           "limit",
@@ -711,6 +1072,47 @@
           "desaparecido"
         ],
         "title": "EstadoProcesoFuente"
+      },
+      "EventoHistorial": {
+        "properties": {
+          "clase": {
+            "$ref": "#/components/schemas/ClaseEventoHistorial"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "fecha": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fecha"
+          },
+          "resumen": {
+            "type": "string",
+            "title": "Resumen"
+          },
+          "detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clase",
+          "id",
+          "fecha",
+          "resumen",
+          "detalle"
+        ],
+        "title": "EventoHistorial"
       },
       "ExpedienteActualizar": {
         "properties": {
@@ -1127,6 +1529,37 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "HistorialResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EventoHistorial"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "HistorialResponse"
+      },
       "LoginRequest": {
         "properties": {
           "organizacion": {
@@ -1398,6 +1831,126 @@
           "email"
         ],
         "title": "RegistroResponse"
+      },
+      "ResultadoRevision": {
+        "type": "string",
+        "enum": [
+          "con_novedad",
+          "sin_novedad",
+          "no_verificado",
+          "no_encontrado"
+        ],
+        "title": "ResultadoRevision"
+      },
+      "RevisionListaResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RevisionResponse"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "ultima_verificacion_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Verificacion En"
+          },
+          "ultima_novedad_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Novedad En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "ultima_verificacion_en",
+          "ultima_novedad_en"
+        ],
+        "title": "RevisionListaResponse"
+      },
+      "RevisionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "fuente": {
+            "$ref": "#/components/schemas/FuenteProceso"
+          },
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoRevision"
+          },
+          "revisado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Revisado En"
+          },
+          "corrida_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrida Id"
+          },
+          "detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "fuente",
+          "resultado",
+          "revisado_en",
+          "corrida_id",
+          "detalle"
+        ],
+        "title": "RevisionResponse"
       },
       "Seguimiento": {
         "type": "string",

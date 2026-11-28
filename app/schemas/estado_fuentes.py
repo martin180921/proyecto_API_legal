@@ -1,7 +1,7 @@
 """Esquema de `GET /v1/estado-fuentes` (Etapa Procesamiento, P6): lo que
 convierte un fallo silencioso del motor en uno visible."""
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel
 
@@ -37,6 +37,14 @@ class CorridaResumen(BaseModel):
 class EstadoFuentesResponse(BaseModel):
     # `None` mientras el job no haya corrido nunca para esta organización.
     ultima_corrida: CorridaResumen | None
+    # `True` si la última corrida no es de la del último día en que el cron
+    # debía haber corrido (lunes a viernes, 06:00 COT, con 3 h de margen), o si
+    # no hay ninguna: es la diferencia entre «todo sin novedad hoy» y «hoy no
+    # corrió nada y esto es lo de ayer». Una corrida del día con todo
+    # `no_verificado` NO es vencida: eso lo cuentan `resultados`.
+    vencida: bool
+    # Día (hora de Colombia) de la corrida que debía existir ya.
+    corrida_esperada_para: date
     # Los `no_verificado` de esa corrida, con su motivo; `total` cuenta todos,
     # `items` respeta `limit`/`offset`.
     no_verificados: list[ExpedienteNoVerificado]
