@@ -60,7 +60,25 @@ _AUTO = re.compile(r"\bautos?\b")
 # («Notifíquese por estado»), casi siempre, no qué decide (P5). Estado y
 # fijación en lista son actos de secretaría con su propio `tipo`.
 _NOTIFICACION = {TipoActuacion.ESTADO, TipoActuacion.FIJACION_EN_LISTA}
-_REGLAS_ANOTACION = tuple((t, p) for t, p in _REGLAS if t not in _NOTIFICACION)
+
+# Las anotaciones reales llevan las iniciales de quien las escribe PEGADAS a la
+# primera palabra («EJWCORRE TRASLADO», «HVLADMITE DEMANDA»): un `\b` inicial
+# no encuentra «admite» dentro de «hvladmite». En la anotación se buscan las
+# mismas palabras clave sin ese `\b` (el `tipo` es un campo de la fuente y no
+# trae el defecto, así que ahí se conserva).
+_REGLAS_ANOTACION = tuple(
+    (t, re.compile(p.pattern.replace("\\b", "")))
+    for t, p in _REGLAS
+    if t not in _NOTIFICACION
+)
+
+# Frases que nombran una categoría para decir que NO ocurre: «prescinde de la
+# audiencia inicial» decreta pruebas, no cita a audiencia (P5, caso real
+# «AUTO DECRETANDO PRUEBAS»). Se quitan antes de buscar.
+_NEGACIONES = re.compile(
+    r"\bprescind\w*\s+(?:de\s+)?(?:la\s+|las\s+)?audiencias?(?:\s+inicial)?"
+    r"|\bsin\s+audiencias?\b"
+)
 
 
 def normalizar(texto: str | None) -> str:
@@ -82,5 +100,6 @@ def clasificar(tipo: str, anotacion: str | None = None) -> TipoActuacion:
     if encontrado is not None:
         return encontrado
     if _AUTO.search(texto):
-        return _buscar(normalizar(anotacion), _REGLAS_ANOTACION) or TipoActuacion.AUTO
+        texto_anotacion = _NEGACIONES.sub(" ", normalizar(anotacion))
+        return _buscar(texto_anotacion, _REGLAS_ANOTACION) or TipoActuacion.AUTO
     return TipoActuacion.OTRO
