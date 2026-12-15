@@ -136,6 +136,21 @@
         }
       }
     },
+    "/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "description": "Borra la cookie de sesión y la de CSRF. Idempotente y sin autenticar:\ncerrar una sesión que ya no existe no debe fallar.",
+        "operationId": "cerrar_sesion",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        }
+      }
+    },
     "/v1/auth/yo": {
       "get": {
         "tags": [

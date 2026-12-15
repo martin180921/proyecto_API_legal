@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -101,17 +101,34 @@ class ActorActual:
     organizacion_id: uuid.UUID
 
 
+_METODOS_SEGUROS = {"GET", "HEAD", "OPTIONS"}
+
+
+def _token_de_la_peticion(
+    request: Request, credenciales: HTTPAuthorizationCredentials | None
+) -> str:
+    """Bearer primero (sin CSRF: no hay cookie ambiente que aprovechar). Sin
+    Bearer, la cookie de sesión; ahí una mutación exige doble envío CSRF (C.3)."""
+    if credenciales is not None:
+        return credenciales.credentials
+    token = request.cookies.get("sesion")
+    if token is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="No autenticado")
+    if request.method not in _METODOS_SEGUROS:
+        cookie = request.cookies.get("csrf", "")
+        cabecera = request.headers.get("x-csrf-token", "")
+        if not cookie or not secrets.compare_digest(cookie, cabecera):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF inválido")
+    return token
+
+
 def usuario_actual(
+    request: Request,
     credenciales: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> ActorActual:
-    if credenciales is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="No autenticado"
-        )
+    token = _token_de_la_peticion(request, credenciales)
     try:
-        claims = jwt.decode(
-            credenciales.credentials, settings.secret_key, algorithms=[ALGORITMO_JWT]
-        )
+        claims = jwt.decode(token, settings.secret_key, algorithms=[ALGORITMO_JWT])
         return ActorActual(
             usuario_id=uuid.UUID(claims["sub"]),
             organizacion_id=uuid.UUID(claims["org"]),

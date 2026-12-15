@@ -25,10 +25,10 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.cookies import NOMBRE_COOKIE, borrar_cookies_sesion, poner_cookie_sesion  # noqa: F401
 from app.core.db import get_db
-from app.core.security import ALGORITMO_JWT, EXPIRACION_TOKEN, ActorActual, actor_valido_y_activo
+from app.core.security import ALGORITMO_JWT, ActorActual, actor_valido_y_activo
 
-NOMBRE_COOKIE = "sesion"
 
 
 class NoAutenticadoWeb(Exception):
@@ -58,19 +58,5 @@ def actor_verificado_desde_cookie(
     return actor
 
 
-def poner_cookie_sesion(response, token: str) -> None:
-    """`secure` solo en producción: en local (HTTP, sin TLS) el navegador
-    descartaría una cookie `secure` y nadie podría loguearse — mismo criterio
-    de entorno que ya usa `ip_cliente` en `app/core/red.py`."""
-    response.set_cookie(
-        NOMBRE_COOKIE,
-        token,
-        max_age=int(EXPIRACION_TOKEN.total_seconds()),
-        httponly=True,
-        samesite="lax",
-        secure=settings.app_env == "production",
-    )
-
-
 def borrar_cookie_sesion(response) -> None:
-    response.delete_cookie(NOMBRE_COOKIE)
+    borrar_cookies_sesion(response)
