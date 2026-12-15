@@ -87,6 +87,9 @@ class Settings(BaseSettings):
     alertas_proveedor: str = "consola"
     alertas_destino_forzado: str = ""
     alertas_ventana_dias: int = 2
+    # Resumen preliminar en el correo. Solo `ninguno` (resumen local sin IA)
+    # hasta la sesión regulatoria (Ley 1581): ver `app/services/resumen_ia.py`.
+    resumen_proveedor: str = "ninguno"
     smtp_host: str = ""
     smtp_puerto: int = 587
     smtp_usuario: str = ""

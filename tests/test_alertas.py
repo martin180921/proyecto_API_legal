@@ -157,6 +157,7 @@ def test_envia_con_el_contenido_de_la_actuacion(db_session):
     assert "Juzgado 5 Civil" in cuerpo and "[admision]" in cuerpo
     assert "2026-11-30 07:00 (hora de Colombia)" in cuerpo
     assert "Verifique siempre en el portal" in cuerpo
+    assert "Resumen preliminar: 1 actuación nueva: 1 admision." in cuerpo
     n = _notificaciones(db_session)[0]
     assert n.estado is EstadoNotificacion.ENVIADA and n.intentos == 1 and n.enviada_en
 
