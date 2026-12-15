@@ -30,6 +30,7 @@ from app.models.notificacion import CanalNotificacion, EstadoNotificacion, Notif
 from app.models.revision import ResultadoRevision, Revision
 from app.models.usuario import Usuario
 from app.services.clasificador import clasificar
+from app.services.resumen_ia import resumir_con_respaldo
 
 logger = logging.getLogger("api_legal.alertas")
 
@@ -161,6 +162,8 @@ def componer(db: Session, notificacion: Notificacion) -> tuple[str, str]:
             + (f" — {anotacion}" if anotacion else "")
         )
     lineas += [
+        "",
+        "Resumen preliminar: " + resumir_con_respaldo("\n".join(lineas)),
         "",
         "Aviso automático del sistema. Verifique siempre en el portal de la Rama Judicial.",
     ]
