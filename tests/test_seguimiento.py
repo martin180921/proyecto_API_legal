@@ -198,5 +198,7 @@ def test_sin_token_es_401_y_limit_invalido_422(client, db_session, ruta):
     registro, cab = _registrar_y_loguear(client)
     exp = _expediente(db_session, _org(db_session, registro))
 
+    # El login deja la cookie de sesión en el cliente; «sin token» es sin ella.
+    client.cookies.clear()
     assert client.get(f"/v1/expedientes/{exp.id}/{ruta}").status_code == 401
     assert client.get(f"/v1/expedientes/{exp.id}/{ruta}?limit=0", headers=cab).status_code == 422

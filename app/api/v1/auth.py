@@ -33,11 +33,12 @@ import logging
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.cookies import borrar_cookies_sesion, poner_cookie_csrf, poner_cookie_sesion
 from app.core.db import get_db
 from app.core.rate_limit import limite_superado, registrar_intento
 from app.core.red import ip_cliente
@@ -198,15 +199,28 @@ def registro(
 
 
 @router.post("/login", response_model=TokenResponse, operation_id="iniciar_sesion")
-def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
+def login(
+    payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)
+) -> TokenResponse:
     # Núcleo compartido con `app/web` (cookie httpOnly, mismo JWT) — ver
     # `app/services/autenticacion.py`. Mismo comportamiento que antes de la
     # extracción: 401/429 en los mismos casos, mismos eventos de auditoría.
     resultado = intentar_login(db, payload.organizacion, payload.email, payload.contrasena, ip_cliente(request))
+    # Además del token en el cuerpo (integraciones), la cookie httpOnly y el
+    # token CSRF para el SPA (C.3): sin leer el token desde JavaScript.
+    poner_cookie_sesion(response, resultado.token)
+    poner_cookie_csrf(response)
     return TokenResponse(
         access_token=resultado.token,
         expira_en_segundos=int(EXPIRACION_TOKEN.total_seconds()),
     )
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT, operation_id="cerrar_sesion")
+def logout(response: Response) -> None:
+    """Borra la cookie de sesión y la de CSRF. Idempotente y sin autenticar:
+    cerrar una sesión que ya no existe no debe fallar."""
+    borrar_cookies_sesion(response)
 
 
 @router.get("/yo", response_model=YoResponse, operation_id="obtener_actor_actual")
