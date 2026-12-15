@@ -6,6 +6,7 @@ desarrollador único, regla 1: "contrato explícito".
 import logging
 import time
 import uuid
+from pathlib import Path
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,6 +19,7 @@ from fastapi.exception_handlers import (
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.v1.auth import router as auth_router
@@ -72,6 +74,13 @@ app.include_router(seguimiento_router, prefix=settings.api_v1_prefix)
 app.include_router(usuarios_router, prefix=settings.api_v1_prefix)
 app.include_router(estado_fuentes_router, prefix=settings.api_v1_prefix)
 app.include_router(web_router)
+
+# SPA (repo `proyecto_API_legal_web`) servido desde el mismo origen bajo /app/:
+# la sesión no necesita dominio propio. `app/spa/` es el build copiado a mano
+# (ver el README del repo web); si no existe, no se monta nada.
+_DIRECTORIO_SPA = Path(__file__).parent / "spa"
+if _DIRECTORIO_SPA.is_dir():
+    app.mount("/app", StaticFiles(directory=_DIRECTORIO_SPA, html=True), name="spa")
 
 
 @app.middleware("http")
