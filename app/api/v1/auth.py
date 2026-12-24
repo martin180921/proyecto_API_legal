@@ -33,7 +33,7 @@ import logging
 import re
 import secrets
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -275,11 +275,6 @@ def _limitar_ip(request: Request, prefijo: str, limite: int = 10) -> None:
     registrar_intento(clave)
 
 
-def _enlace(request: Request, ruta: str, token: str) -> str:
-    base = settings.url_publica.rstrip("/") or str(request.base_url).rstrip("/")
-    return f"{base}/app/#/{ruta}/{token}"
-
-
 def _abrir_sesion(response: Response, usuario: Usuario) -> TokenResponse:
     token = crear_token_sesion(usuario.id, usuario.organizacion_id)
     poner_cookie_sesion(response, token)
@@ -297,11 +292,19 @@ def configuracion() -> ConfigAccesoResponse:
 
 
 @router.post("/olvide", response_model=MensajeResponse, operation_id="solicitar_restablecer_contrasena")
-def olvide(payload: OlvideRequest, request: Request, db: Session = Depends(get_db)) -> MensajeResponse:
+def olvide(
+    payload: OlvideRequest,
+    request: Request,
+    tareas: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> MensajeResponse:
     """Respuesta idéntica exista o no el correo (no revela quién tiene cuenta)."""
     _limitar_ip(request, "olvide", limite=5)
     limite_correo = f"olvide:correo:{credenciales.normalizar_email(payload.email)}"
-    if not limite_superado(limite_correo, limite=3):
+    base = settings.base_publica(str(request.base_url))
+    if base is None:
+        logger.error("sin_url_publica_no_se_envian_enlaces")
+    elif not limite_superado(limite_correo, limite=3):
         registrar_intento(limite_correo)
         for usuario in credenciales.usuarios_por_email(db, payload.email):
             if not usuario.activo:
@@ -323,8 +326,9 @@ def olvide(payload: OlvideRequest, request: Request, db: Session = Depends(get_d
                 detalle={"ip": ip_cliente(request)},
             )
             db.commit()
-            asunto, cuerpo = credenciales.correo_restablecer(_enlace(request, "restablecer", token))
-            credenciales.enviar(usuario.email, asunto, cuerpo)
+            asunto, cuerpo = credenciales.correo_restablecer(f"{base}/app/#/restablecer/{token}")
+            # Fuera de la respuesta: el tiempo de SMTP delataría qué correos existen.
+            tareas.add_task(credenciales.enviar, usuario.email, asunto, cuerpo)
     return MensajeResponse(mensaje=MENSAJE_OLVIDE)
 
 

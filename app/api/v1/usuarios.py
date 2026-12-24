@@ -82,7 +82,9 @@ def invitar(
     )
     db.commit()
 
-    base = settings.url_publica.rstrip("/") or str(request.base_url).rstrip("/")
+    base = settings.base_publica(str(request.base_url))
+    if base is None:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="El servidor no tiene URL pública configurada.")
     enlace = f"{base}/app/#/aceptar/{token}"
     asunto, cuerpo = credenciales.correo_invitacion(organizacion.nombre, quien.nombre, enlace)
     enviado = settings.alertas_proveedor == "smtp" and credenciales.enviar(email, asunto, cuerpo)

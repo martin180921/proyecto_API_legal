@@ -209,3 +209,15 @@ def test_desactivar_companero_corta_su_acceso_y_no_a_uno_mismo(client, buzon):
     assert client.patch(f"/v1/usuarios/{id_ana}", json={"activo": False}, headers=h).status_code == 200
     assert client.get("/v1/auth/yo", headers={"Authorization": f"Bearer {ana}"}).status_code == 401
     assert _login(client, email="ana@example.com", clave="otra-clave-9").status_code == 401
+
+
+def test_en_produccion_los_enlaces_no_salen_de_la_cabecera_host(client, buzon, monkeypatch):
+    _registrar(client)
+    monkeypatch.setattr(settings, "app_env", "production")
+    monkeypatch.setattr(settings, "url_publica", "")
+    monkeypatch.setattr(settings, "railway_public_domain", "")
+    client.post("/v1/auth/olvide", json={"email": "juan@example.com"}, headers={"host": "malo.example"})
+    assert buzon.enviados == []
+    monkeypatch.setattr(settings, "railway_public_domain", "bueno.example")
+    client.post("/v1/auth/olvide", json={"email": "juan@example.com"}, headers={"host": "malo.example"})
+    assert "https://bueno.example/app/#/restablecer/" in buzon.enviados[-1][2]

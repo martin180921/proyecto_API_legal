@@ -65,9 +65,22 @@ class Settings(BaseSettings):
     registro_abierto: bool = False
 
     # URL pública de la API (p. ej. https://miapp.up.railway.app) para los
-    # enlaces de los correos de invitación y recuperación. Vacía = se usa la
-    # del propio request, que detrás del proxy de Railway puede ser http://.
+    # enlaces de los correos de invitación y recuperación. Vacía = el dominio
+    # que Railway inyecta (`RAILWAY_PUBLIC_DOMAIN`); fuera de producción, la
+    # del request. En producción NUNCA se usa la cabecera Host: un atacante la
+    # falsifica y el enlace de recuperación de la víctima apuntaría a su sitio.
     url_publica: str = ""
+    railway_public_domain: str = ""
+
+    def base_publica(self, base_del_request: str) -> str | None:
+        """Base de los enlaces con token; None = no hay una de confianza."""
+        if self.url_publica:
+            return self.url_publica.rstrip("/")
+        if self.railway_public_domain:
+            return f"https://{self.railway_public_domain}"
+        if self.app_env != "production":
+            return base_del_request.rstrip("/")
+        return None
 
     # Lista blanca de CORS para el SPA (C.2, Bloque C). Vacía = sin CORS, que
     # es el estado seguro por defecto: sin ningún origen en la lista, el
