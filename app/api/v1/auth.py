@@ -32,8 +32,9 @@ credenciales inválidas: no se distingue "organización inexistente" de
 import logging
 import re
 import secrets
+from datetime import datetime, timezone
 
-from fastapi import BackgroundTasks, APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -54,8 +55,6 @@ from app.core.security import (
 )
 from app.models.organizacion import Organizacion
 from app.models.usuario import Usuario
-from datetime import datetime, timezone
-
 from app.schemas.auth import (
     AceptarInvitacionRequest,
     CambiarContrasenaRequest,
@@ -65,14 +64,13 @@ from app.schemas.auth import (
     LoginRequest,
     MensajeResponse,
     OlvideRequest,
-    RestablecerRequest,
     RegistroRequest,
     RegistroResponse,
+    RestablecerRequest,
     TokenResponse,
     YoResponse,
 )
-from app.services import auditoria
-from app.services import credenciales
+from app.services import auditoria, credenciales
 from app.services.autenticacion import intentar_login
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -222,9 +220,8 @@ def registro(
 def login(
     payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)
 ) -> TokenResponse:
-    # Núcleo compartido con `app/web` (cookie httpOnly, mismo JWT) — ver
-    # `app/services/autenticacion.py`. Mismo comportamiento que antes de la
-    # extracción: 401/429 en los mismos casos, mismos eventos de auditoría.
+    # El núcleo (rate-limit, verificación y auditoría) vive en
+    # `app/services/autenticacion.py`.
     resultado = intentar_login(db, payload.organizacion, payload.email, payload.contrasena, ip_cliente(request))
     # Además del token en el cuerpo (integraciones), la cookie httpOnly y el
     # token CSRF para el SPA (C.3): sin leer el token desde JavaScript.

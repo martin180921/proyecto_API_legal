@@ -69,7 +69,6 @@ from app.connectors.base import (
     EstadoVisto,
     FuenteConsulta,
     ProcesoEncontrado,
-    ResultadoConsulta,
 )
 from app.models.actuacion import Actuacion
 from app.models.expediente import Expediente, Seguimiento, TipoIdentificador
