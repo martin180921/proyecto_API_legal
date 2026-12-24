@@ -105,6 +105,11 @@ class ActorActual:
     emitido_en: int | None = None
 
 
+REQUIERE_ADMIN = {
+    "codigo": "requiere_admin",
+    "mensaje": "Solo un administrador de tu organización puede hacer esto.",
+}
+
 _METODOS_SEGUROS = {"GET", "HEAD", "OPTIONS"}
 
 
@@ -178,4 +183,20 @@ def usuario_actual_verificado(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido o expirado"
         )
+    return actor
+
+
+def administrador_actual(
+    actor: ActorActual = Depends(usuario_actual_verificado),
+    db: Session = Depends(get_db),
+) -> ActorActual:
+    """Rutas que gestionan el equipo: además de sesión válida, rol `admin`.
+
+    403 y no 404: el recurso es de su propia organización, no hay nada que
+    ocultar, y el SPA necesita poder explicar por qué no se pudo."""
+    from app.models.usuario import RolUsuario, Usuario
+
+    usuario = db.get(Usuario, actor.usuario_id)
+    if usuario is None or usuario.rol != RolUsuario.ADMIN:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=REQUIERE_ADMIN)
     return actor

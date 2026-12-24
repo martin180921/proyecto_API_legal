@@ -672,6 +672,15 @@ def test_actualizar_expediente_con_identificador_invalido_devuelve_422(client):
     assert respuesta.status_code == 422
 
 
+@pytest.mark.parametrize("campo", ["identificador", "tipo_proceso", "seguimiento"])
+def test_vaciar_un_campo_obligatorio_devuelve_422_y_no_un_falso_duplicado(client, campo):
+    _, cabeceras = _registrar_y_loguear(client)
+    creado = client.post("/v1/expedientes", json=_payload(), headers=cabeceras).json()
+    r = client.patch(f"/v1/expedientes/{creado['id']}", json={campo: None}, headers=cabeceras)
+    assert r.status_code == 422
+    assert "obligatorio" in r.json()["mensaje"]
+
+
 def test_actualizar_solo_tipo_identificador_que_viola_la_check_devuelve_422(client):
     """Revisión P4 (2026-08-22): cuando el PATCH trae solo `tipo_identificador`,
     Pydantic no puede validar la combinación (no conoce el identificador

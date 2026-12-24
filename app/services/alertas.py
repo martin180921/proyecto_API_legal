@@ -171,8 +171,9 @@ def componer(db: Session, notificacion: Notificacion) -> tuple[str, str]:
 
 
 def enviar_pendientes(db: Session, proveedor: ProveedorCorreo) -> dict[str, int]:
-    """Envía las pendientes. Cuenta `enviadas`, `reintentables` y `fallidas`."""
-    cuenta = {"enviadas": 0, "reintentables": 0, "fallidas": 0}
+    """Envía las pendientes. Cuenta `enviadas`, `reintentables`, `fallidas` y
+    `descartadas` (el destinatario ya no tiene acceso; no es un error)."""
+    cuenta = {"enviadas": 0, "reintentables": 0, "fallidas": 0, "descartadas": 0}
     pendientes = db.scalars(
         select(Notificacion)
         .where(Notificacion.estado == EstadoNotificacion.PENDIENTE)
@@ -180,6 +181,13 @@ def enviar_pendientes(db: Session, proveedor: ProveedorCorreo) -> dict[str, int]
     ).all()
     for n in pendientes:
         usuario = db.get(Usuario, n.destinatario_usuario_id)
+        if not usuario.activo:
+            # Desactivado entre encolar y enviar: ya no debe recibir datos de casos.
+            n.estado = EstadoNotificacion.FALLIDA
+            n.error = "destinatario desactivado"
+            cuenta["descartadas"] += 1
+            db.commit()
+            continue
         destino = settings.alertas_destino_forzado or usuario.email
         try:
             asunto, cuerpo = componer(db, n)

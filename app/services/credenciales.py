@@ -16,7 +16,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.token_usuario import TokenUsuario
-from app.models.usuario import Usuario
+from app.models.usuario import RolUsuario, Usuario
 from app.services.alertas import ProveedorCorreo, proveedor_por_defecto
 
 logger = logging.getLogger("api_legal")
@@ -51,6 +51,7 @@ def crear_token(
     nombre: str | None = None,
     usuario_id=None,
     creado_por=None,
+    rol: RolUsuario = RolUsuario.MIEMBRO,
 ) -> str:
     """Devuelve el token en claro (única vez que existe fuera del correo).
     Invalida los anteriores pendientes del mismo tipo y destinatario."""
@@ -73,12 +74,27 @@ def crear_token(
             nombre=nombre,
             usuario_id=usuario_id,
             creado_por_usuario_id=creado_por,
+            rol=rol,
             token_hash=_hash(token),
             expira_en=ahora + vigencia,
         )
     )
     db.flush()
     return token
+
+
+def anular_invitaciones_de(db: Session, organizacion_id, usuario_id) -> int:
+    """Quien deja de poder invitar no debe conservar enlaces vivos: con uno
+    dirigido a otro correo suyo volvería a entrar."""
+    pendientes = db.query(TokenUsuario).filter_by(
+        organizacion_id=organizacion_id,
+        tipo="invitacion",
+        creado_por_usuario_id=usuario_id,
+        usado_en=None,
+    ).all()
+    for token in pendientes:
+        token.usado_en = datetime.now(timezone.utc)
+    return len(pendientes)
 
 
 def buscar_vigente(db: Session, token: str, tipo: str, *, bloquear: bool = False) -> TokenUsuario:

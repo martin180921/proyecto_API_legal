@@ -69,6 +69,11 @@ def _respuesta_integridad(error: IntegrityError) -> HTTPException:
         return HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=_IDENTIFICADOR_INVALIDO
         )
+    if getattr(error.orig, "sqlstate", None) == "23502":  # not_null_violation
+        return HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Un campo obligatorio no puede quedar vacío.",
+        )
     return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=_CONFLICTO_IDENTIFICADOR)
 
 

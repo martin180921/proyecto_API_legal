@@ -10,6 +10,8 @@ import uuid
 
 from pydantic import BaseModel, Field
 
+from app.models.usuario import RolUsuario
+
 
 class RegistroRequest(BaseModel):
     nombre_organizacion: str = Field(min_length=1, max_length=255)
@@ -50,6 +52,7 @@ class YoResponse(BaseModel):
     email: str
     nombre: str | None = None
     organizacion: str | None = None
+    rol: RolUsuario
 
 
 class ConfigAccesoResponse(BaseModel):

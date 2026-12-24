@@ -39,7 +39,7 @@ from app.core.config import settings
 from app.core.security import hash_contrasena
 from app.models.evento_auditoria import EventoAuditoria
 from app.models.organizacion import Organizacion
-from app.models.usuario import Usuario
+from app.models.usuario import RolUsuario, Usuario
 
 # UUIDs derivados de un namespace fijo: los mismos en cada ejecución y en cada
 # máquina. Eso permite escribir pruebas manuales y documentación que citen un id
@@ -90,9 +90,11 @@ def sembrar(db: Session) -> None:
     usuarios = [
         # `ana@ejemplo.test` existe en LAS DOS organizaciones. Ver el docstring.
         Usuario(id=id_de("u-a-ana"), organizacion_id=org_a.id,
-                email="ana@ejemplo.test", nombre="Ana Ejemplo", contrasena_hash=contrasena_hash),
+                email="ana@ejemplo.test", nombre="Ana Ejemplo", contrasena_hash=contrasena_hash,
+                rol=RolUsuario.ADMIN),
         Usuario(id=id_de("u-b-ana"), organizacion_id=org_b.id,
-                email="ana@ejemplo.test", nombre="Ana Ejemplo", contrasena_hash=contrasena_hash),
+                email="ana@ejemplo.test", nombre="Ana Ejemplo", contrasena_hash=contrasena_hash,
+                rol=RolUsuario.ADMIN),
         Usuario(id=id_de("u-a-luis"), organizacion_id=org_a.id,
                 email="luis@ejemplo.test", nombre="Luis Ejemplo", contrasena_hash=contrasena_hash),
     ]

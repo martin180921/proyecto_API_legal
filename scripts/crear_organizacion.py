@@ -44,7 +44,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.core.security import hash_contrasena  # noqa: E402
 from app.models.organizacion import Organizacion  # noqa: E402
-from app.models.usuario import Usuario  # noqa: E402
+from app.models.usuario import RolUsuario, Usuario  # noqa: E402
 from app.services import auditoria  # noqa: E402
 
 # Mismo formato que produce `_slugify` en `app/api/v1/auth.py`: minúsculas,
@@ -94,6 +94,7 @@ def crear(
         email=email,
         nombre=nombre_usuario,
         contrasena_hash=hash_contrasena(contrasena),
+        rol=RolUsuario.ADMIN,
     )
     db.add(usuario)
     db.flush()

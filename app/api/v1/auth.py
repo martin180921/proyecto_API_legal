@@ -54,7 +54,7 @@ from app.core.security import (
     verificar_contrasena,
 )
 from app.models.organizacion import Organizacion
-from app.models.usuario import Usuario
+from app.models.usuario import RolUsuario, Usuario
 from app.schemas.auth import (
     AceptarInvitacionRequest,
     CambiarContrasenaRequest,
@@ -130,6 +130,7 @@ def _crear_organizacion_y_usuario(
         email=payload.email,
         nombre=payload.nombre,
         contrasena_hash=hash_contrasena(payload.contrasena),
+        rol=RolUsuario.ADMIN,  # quien crea la organización la administra
     )
     db.add(usuario)
     db.flush()
@@ -255,6 +256,7 @@ def yo(actor: ActorActual = Depends(usuario_actual), db: Session = Depends(get_d
         email=usuario.email,
         nombre=usuario.nombre,
         organizacion=organizacion.nombre if organizacion else None,
+        rol=usuario.rol,
     )
 
 
@@ -336,7 +338,11 @@ def restablecer(
     _limitar_ip(request, "token", limite=20)
     token = credenciales.buscar_vigente(db, payload.token, "restablecer", bloquear=True)
     usuario = db.get(Usuario, token.usuario_id)
-    if usuario is None or not usuario.activo:
+    if (
+        usuario is None
+        or not usuario.activo
+        or usuario.organizacion_id != token.organizacion_id
+    ):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=credenciales.ENLACE_INVALIDO)
     ahora = datetime.now(timezone.utc)
     usuario.contrasena_hash = hash_contrasena(payload.contrasena)
@@ -388,6 +394,7 @@ def aceptar_invitacion(
         email=token.email,
         nombre=payload.nombre.strip(),
         contrasena_hash=hash_contrasena(payload.contrasena),
+        rol=token.rol,
     )
     db.add(usuario)
     db.flush()

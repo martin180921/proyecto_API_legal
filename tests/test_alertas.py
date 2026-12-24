@@ -150,7 +150,7 @@ def test_envia_con_el_contenido_de_la_actuacion(db_session):
 
     cuenta = alertas.enviar_pendientes(db_session, proveedor)
 
-    assert cuenta == {"enviadas": 1, "reintentables": 0, "fallidas": 0}
+    assert cuenta == {"enviadas": 1, "reintentables": 0, "fallidas": 0, "descartadas": 0}
     destino, asunto, cuerpo = proveedor.enviados[0]
     assert destino == "abogado@ejemplo.test"
     assert asunto == f"Novedad en {1:023d}"
@@ -176,6 +176,7 @@ def test_un_fallo_reintenta_y_tras_tres_queda_fallida(db_session):
         "enviadas": 0,
         "reintentables": 0,
         "fallidas": 0,
+        "descartadas": 0,
     }
     n = _notificaciones(db_session)[0]
     assert n.estado is EstadoNotificacion.FALLIDA and "SMTP caído" in n.error and n.intentos == 3
@@ -237,3 +238,17 @@ class _SinCerrar:
 
     def __exit__(self, *a):
         return False
+
+
+def test_no_envia_a_quien_fue_desactivado_despues_de_encolar(db_session):
+    org = _org(db_session)
+    usuario = _usuario(db_session, org)
+    _caso(db_session, org, usuario)
+    alertas.encolar_novedades(db_session, ahora=AHORA)
+    usuario.activo = False
+    db_session.flush()
+    proveedor = Falso()
+
+    assert alertas.enviar_pendientes(db_session, proveedor)["descartadas"] == 1
+    assert proveedor.enviados == []
+    assert _notificaciones(db_session)[0].error == "destinatario desactivado"

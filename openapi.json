@@ -1116,7 +1116,7 @@
           "usuarios"
         ],
         "summary": "Actualizar",
-        "description": "Desactiva o reactiva a un compañero. No puedes desactivarte a ti mismo\n(dejarías la organización sin acceso por error).",
+        "description": "Desactiva, reactiva o cambia el rol de un compañero. No puedes\ndesactivarte ni quitarte el rol a ti mismo: la organización se quedaría\nsin nadie que la administre.",
         "operationId": "actualizar_usuario",
         "security": [
           {
@@ -1499,15 +1499,31 @@
       "ActualizarUsuarioRequest": {
         "properties": {
           "activo": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Activo"
+          },
+          "rol": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RolUsuario"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
+        "additionalProperties": false,
         "type": "object",
-        "required": [
-          "activo"
-        ],
-        "title": "ActualizarUsuarioRequest"
+        "title": "ActualizarUsuarioRequest",
+        "description": "Solo se toca lo que llega; hace falta al menos uno de los dos."
       },
       "AtencionPanel": {
         "properties": {
@@ -2354,6 +2370,10 @@
               }
             ],
             "title": "Nombre"
+          },
+          "rol": {
+            "$ref": "#/components/schemas/RolUsuario",
+            "default": "miembro"
           }
         },
         "type": "object",
@@ -2966,6 +2986,14 @@
         ],
         "title": "RevisionResponse"
       },
+      "RolUsuario": {
+        "type": "string",
+        "enum": [
+          "admin",
+          "miembro"
+        ],
+        "title": "RolUsuario"
+      },
       "Seguimiento": {
         "type": "string",
         "enum": [
@@ -3138,6 +3166,9 @@
           "activo": {
             "type": "boolean",
             "title": "Activo"
+          },
+          "rol": {
+            "$ref": "#/components/schemas/RolUsuario"
           }
         },
         "type": "object",
@@ -3145,7 +3176,8 @@
           "id",
           "nombre",
           "email",
-          "activo"
+          "activo",
+          "rol"
         ],
         "title": "UsuarioResponse"
       },
@@ -3226,13 +3258,17 @@
               }
             ],
             "title": "Organizacion"
+          },
+          "rol": {
+            "$ref": "#/components/schemas/RolUsuario"
           }
         },
         "type": "object",
         "required": [
           "usuario_id",
           "organizacion_id",
-          "email"
+          "email",
+          "rol"
         ],
         "title": "YoResponse"
       }
