@@ -17,6 +17,7 @@ from app.models.parte import Parte
 from app.models.usuario import Usuario
 from app.schemas.expediente import ExpedienteActualizar, ExpedienteCrear
 from app.services import auditoria
+from app.services.grupos import Grupo, condicion_de_grupo
 
 
 class OrdenExpedientes(str, enum.Enum):
@@ -92,6 +93,7 @@ def listar(
     activo: bool | None = None,
     seguimiento: Seguimiento | None = None,
     tipo_proceso: TipoProceso | None = None,
+    grupo: Grupo | None = None,
     responsable_id: uuid.UUID | None = None,
     ordenar: OrdenExpedientes = OrdenExpedientes.CREADO_EN_DESC,
 ) -> tuple[list[Expediente], int]:
@@ -103,6 +105,8 @@ def listar(
         consulta = consulta.filter(Expediente.seguimiento == seguimiento)
     if tipo_proceso is not None:
         consulta = consulta.filter(Expediente.tipo_proceso == tipo_proceso)
+    if grupo is not None:
+        consulta = consulta.filter(condicion_de_grupo(grupo))
     if responsable_id is not None:
         consulta = consulta.filter(Expediente.responsable_usuario_id == responsable_id)
     if q:

@@ -177,6 +177,240 @@
         ]
       }
     },
+    "/v1/auth/config": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Configuracion",
+        "description": "Lo que la pantalla de acceso necesita saber antes de iniciar sesión.",
+        "operationId": "configuracion_de_acceso",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigAccesoResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/olvide": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Olvide",
+        "description": "Respuesta idéntica exista o no el correo (no revela quién tiene cuenta).",
+        "operationId": "solicitar_restablecer_contrasena",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OlvideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensajeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/restablecer": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Restablecer",
+        "operationId": "restablecer_contrasena",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestablecerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/invitacion": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Consultar Invitacion",
+        "description": "Qué se muestra en la pantalla de aceptar: a qué organización y con qué correo.",
+        "operationId": "consultar_invitacion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsultarInvitacionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitacionInfoResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/aceptar-invitacion": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Aceptar Invitacion",
+        "operationId": "aceptar_invitacion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AceptarInvitacionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/cambiar-contrasena": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Cambiar Contrasena",
+        "operationId": "cambiar_contrasena",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CambiarContrasenaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/expedientes": {
       "post": {
         "tags": [
@@ -297,6 +531,22 @@
                 }
               ],
               "title": "Tipo Proceso"
+            }
+          },
+          {
+            "name": "grupo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Grupo"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grupo"
             }
           },
           {
@@ -764,6 +1014,112 @@
         ]
       }
     },
+    "/v1/usuarios/invitaciones": {
+      "post": {
+        "tags": [
+          "usuarios"
+        ],
+        "summary": "Invitar",
+        "description": "Crea un enlace de un solo uso (7 días) y lo envía por correo. También\nse devuelve en la respuesta: sin SMTP configurado, quien invita lo comparte\na mano. Reinvitar al mismo correo invalida el enlace anterior.",
+        "operationId": "invitar_usuario",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitacionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/usuarios/{usuario_id}": {
+      "patch": {
+        "tags": [
+          "usuarios"
+        ],
+        "summary": "Actualizar",
+        "description": "Desactiva o reactiva a un compañero. No puedes desactivarte a ti mismo\n(dejarías la organización sin acceso por error).",
+        "operationId": "actualizar_usuario",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "usuario_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Usuario Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActualizarUsuarioRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/estado-fuentes": {
       "get": {
         "tags": [
@@ -824,10 +1180,89 @@
           }
         }
       }
+    },
+    "/v1/panel": {
+      "get": {
+        "tags": [
+          "panel"
+        ],
+        "summary": "Obtener",
+        "operationId": "obtener_panel",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "default": 7,
+              "title": "Dias"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AceptarInvitacionRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 10,
+            "title": "Token"
+          },
+          "nombre": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Nombre"
+          },
+          "contrasena": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 8,
+            "title": "Contrasena"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "nombre",
+          "contrasena"
+        ],
+        "title": "AceptarInvitacionRequest"
+      },
       "ActuacionListaResponse": {
         "properties": {
           "items": {
@@ -858,6 +1293,51 @@
           "offset"
         ],
         "title": "ActuacionListaResponse"
+      },
+      "ActuacionNueva": {
+        "properties": {
+          "fecha_actuacion": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fecha Actuacion"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "anotacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anotacion"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/TipoActuacion"
+          },
+          "requiere_atencion": {
+            "type": "boolean",
+            "title": "Requiere Atencion"
+          },
+          "con_documentos": {
+            "type": "boolean",
+            "title": "Con Documentos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha_actuacion",
+          "tipo",
+          "anotacion",
+          "categoria",
+          "requiere_atencion",
+          "con_documentos"
+        ],
+        "title": "ActuacionNueva"
       },
       "ActuacionResponse": {
         "properties": {
@@ -938,6 +1418,15 @@
           "con_documentos": {
             "type": "boolean",
             "title": "Con Documentos"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/TipoActuacion",
+            "readOnly": true
+          },
+          "requiere_atencion": {
+            "type": "boolean",
+            "title": "Requiere Atencion",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -952,9 +1441,92 @@
           "fecha_inicial",
           "fecha_final",
           "fecha_registro",
-          "con_documentos"
+          "con_documentos",
+          "categoria",
+          "requiere_atencion"
         ],
         "title": "ActuacionResponse"
+      },
+      "ActualizarUsuarioRequest": {
+        "properties": {
+          "activo": {
+            "type": "boolean",
+            "title": "Activo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activo"
+        ],
+        "title": "ActualizarUsuarioRequest"
+      },
+      "AtencionPanel": {
+        "properties": {
+          "expediente_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Expediente Id"
+          },
+          "identificador": {
+            "type": "string",
+            "title": "Identificador"
+          },
+          "grupo": {
+            "$ref": "#/components/schemas/Grupo"
+          },
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoRevision"
+          },
+          "detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalle"
+          },
+          "revisado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Revisado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expediente_id",
+          "identificador",
+          "grupo",
+          "resultado",
+          "detalle",
+          "revisado_en"
+        ],
+        "title": "AtencionPanel",
+        "description": "Un expediente que la última corrida NO pudo dar por revisado."
+      },
+      "CambiarContrasenaRequest": {
+        "properties": {
+          "contrasena_actual": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 1,
+            "title": "Contrasena Actual"
+          },
+          "contrasena_nueva": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 8,
+            "title": "Contrasena Nueva"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contrasena_actual",
+          "contrasena_nueva"
+        ],
+        "title": "CambiarContrasenaRequest"
       },
       "ClaseEventoHistorial": {
         "type": "string",
@@ -964,6 +1536,40 @@
           "auditoria"
         ],
         "title": "ClaseEventoHistorial"
+      },
+      "ConfigAccesoResponse": {
+        "properties": {
+          "registro_abierto": {
+            "type": "boolean",
+            "title": "Registro Abierto"
+          },
+          "correo_activo": {
+            "type": "boolean",
+            "title": "Correo Activo",
+            "description": "Si el servidor envía correos de verdad"
+          }
+        },
+        "type": "object",
+        "required": [
+          "registro_abierto",
+          "correo_activo"
+        ],
+        "title": "ConfigAccesoResponse"
+      },
+      "ConsultarInvitacionRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 10,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "ConsultarInvitacionRequest"
       },
       "ConteoResultados": {
         "properties": {
@@ -1502,6 +2108,20 @@
             },
             "type": "array",
             "title": "Partes Estructuradas"
+          },
+          "ultima_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UltimaRevision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grupo": {
+            "$ref": "#/components/schemas/Grupo",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -1520,7 +2140,8 @@
           "creado_en",
           "responsable_usuario_id",
           "procesos",
-          "partes_estructuradas"
+          "partes_estructuradas",
+          "grupo"
         ],
         "title": "ExpedienteResponse"
       },
@@ -1530,6 +2151,15 @@
           "rama_judicial"
         ],
         "title": "FuenteProceso"
+      },
+      "Grupo": {
+        "type": "string",
+        "enum": [
+          "civil",
+          "administrativo",
+          "contraloria"
+        ],
+        "title": "Grupo"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1575,14 +2205,105 @@
         ],
         "title": "HistorialResponse"
       },
+      "InvitacionInfoResponse": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "organizacion": {
+            "type": "string",
+            "title": "Organizacion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "nombre",
+          "organizacion"
+        ],
+        "title": "InvitacionInfoResponse"
+      },
+      "InvitacionResponse": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "enlace": {
+            "type": "string",
+            "title": "Enlace"
+          },
+          "correo_enviado": {
+            "type": "boolean",
+            "title": "Correo Enviado"
+          },
+          "vence_en_dias": {
+            "type": "integer",
+            "title": "Vence En Dias"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "enlace",
+          "correo_enviado",
+          "vence_en_dias"
+        ],
+        "title": "InvitacionResponse"
+      },
+      "InvitarRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Email"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "InvitarRequest"
+      },
       "LoginRequest": {
         "properties": {
           "organizacion": {
-            "type": "string",
-            "maxLength": 255,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Organizacion",
-            "description": "Slug de la organización"
+            "description": "Slug de la organización (opcional)"
           },
           "email": {
             "type": "string",
@@ -1599,11 +2320,109 @@
         },
         "type": "object",
         "required": [
-          "organizacion",
           "email",
           "contrasena"
         ],
         "title": "LoginRequest"
+      },
+      "MensajeResponse": {
+        "properties": {
+          "mensaje": {
+            "type": "string",
+            "title": "Mensaje"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mensaje"
+        ],
+        "title": "MensajeResponse"
+      },
+      "NovedadPanel": {
+        "properties": {
+          "expediente_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Expediente Id"
+          },
+          "identificador": {
+            "type": "string",
+            "title": "Identificador"
+          },
+          "grupo": {
+            "$ref": "#/components/schemas/Grupo"
+          },
+          "juzgado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Juzgado"
+          },
+          "despacho": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Despacho"
+          },
+          "detectada_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Detectada En"
+          },
+          "actuaciones": {
+            "items": {
+              "$ref": "#/components/schemas/ActuacionNueva"
+            },
+            "type": "array",
+            "title": "Actuaciones"
+          },
+          "actuaciones_total": {
+            "type": "integer",
+            "title": "Actuaciones Total"
+          },
+          "requiere_atencion": {
+            "type": "boolean",
+            "title": "Requiere Atencion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expediente_id",
+          "identificador",
+          "grupo",
+          "juzgado",
+          "despacho",
+          "detectada_en",
+          "actuaciones",
+          "actuaciones_total",
+          "requiere_atencion"
+        ],
+        "title": "NovedadPanel"
+      },
+      "OlvideRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 3,
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "OlvideRequest"
       },
       "OrdenExpedientes": {
         "type": "string",
@@ -1622,6 +2441,87 @@
           "conector"
         ],
         "title": "OrigenParte"
+      },
+      "PanelResponse": {
+        "properties": {
+          "ultima_corrida": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorridaResumen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vencida": {
+            "type": "boolean",
+            "title": "Vencida"
+          },
+          "corrida_esperada_para": {
+            "type": "string",
+            "format": "date",
+            "title": "Corrida Esperada Para"
+          },
+          "dias": {
+            "type": "integer",
+            "title": "Dias"
+          },
+          "desde": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Desde"
+          },
+          "total_activos": {
+            "type": "integer",
+            "title": "Total Activos"
+          },
+          "manuales": {
+            "type": "integer",
+            "title": "Manuales"
+          },
+          "conteo": {
+            "$ref": "#/components/schemas/ConteoResultados"
+          },
+          "novedades": {
+            "items": {
+              "$ref": "#/components/schemas/NovedadPanel"
+            },
+            "type": "array",
+            "title": "Novedades"
+          },
+          "novedades_total": {
+            "type": "integer",
+            "title": "Novedades Total"
+          },
+          "atencion": {
+            "items": {
+              "$ref": "#/components/schemas/AtencionPanel"
+            },
+            "type": "array",
+            "title": "Atencion"
+          },
+          "atencion_total": {
+            "type": "integer",
+            "title": "Atencion Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ultima_corrida",
+          "vencida",
+          "corrida_esperada_para",
+          "dias",
+          "desde",
+          "total_activos",
+          "manuales",
+          "conteo",
+          "novedades",
+          "novedades_total",
+          "atencion",
+          "atencion_total"
+        ],
+        "title": "PanelResponse"
       },
       "ParteResponse": {
         "properties": {
@@ -1847,6 +2747,28 @@
         ],
         "title": "RegistroResponse"
       },
+      "RestablecerRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 10,
+            "title": "Token"
+          },
+          "contrasena": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 8,
+            "title": "Contrasena"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "contrasena"
+        ],
+        "title": "RestablecerRequest"
+      },
       "ResultadoRevision": {
         "type": "string",
         "enum": [
@@ -1975,6 +2897,24 @@
         ],
         "title": "Seguimiento"
       },
+      "TipoActuacion": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "sentencia",
+          "traslado",
+          "requerimiento",
+          "estado",
+          "fijacion_en_lista",
+          "audiencia",
+          "mandamiento_de_pago",
+          "admision",
+          "inadmision",
+          "archivo",
+          "otro"
+        ],
+        "title": "TipoActuacion"
+      },
       "TipoIdentificador": {
         "type": "string",
         "enum": [
@@ -2015,6 +2955,76 @@
           "expira_en_segundos"
         ],
         "title": "TokenResponse"
+      },
+      "UltimaRevision": {
+        "properties": {
+          "revisado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Revisado En"
+          },
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoRevision"
+          },
+          "ultima_verificacion_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Verificacion En"
+          },
+          "ultima_novedad_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Novedad En"
+          },
+          "ultima_actuacion_fecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Actuacion Fecha"
+          },
+          "ultima_actuacion_tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Actuacion Tipo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revisado_en",
+          "resultado",
+          "ultima_verificacion_en",
+          "ultima_novedad_en",
+          "ultima_actuacion_fecha",
+          "ultima_actuacion_tipo"
+        ],
+        "title": "UltimaRevision",
+        "description": "Estado de revisión de un expediente (la «x» del Excel con su fecha).\nSolo viene en `GET /v1/expedientes` y `GET /v1/expedientes/{id}`; es\n`None` si el expediente nunca se ha revisado."
       },
       "UsuarioListaResponse": {
         "properties": {
@@ -2116,6 +3126,28 @@
           "email": {
             "type": "string",
             "title": "Email"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "organizacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organizacion"
           }
         },
         "type": "object",

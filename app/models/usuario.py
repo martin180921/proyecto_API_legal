@@ -23,7 +23,9 @@ mutan datos usan `usuario_actual_verificado`
 (`app/core/security.py`), que comprueba este campo contra la base en cada
 petición.
 """
-from sqlalchemy import Boolean, String, UniqueConstraint
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base
@@ -43,3 +45,7 @@ class Usuario(Base, TenantMixin):
     nombre: Mapped[str] = mapped_column(String(255), nullable=False)
     contrasena_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     activo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    # Si está fijada, un JWT emitido antes de este instante ya no vale: así
+    # cambiar o restablecer la contraseña corta las sesiones anteriores en vez
+    # de dejarlas vivas hasta 8 h. NULL = sin corte (usuarios previos).
+    sesiones_desde: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

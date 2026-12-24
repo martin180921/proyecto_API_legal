@@ -32,6 +32,7 @@ from app.core.security import crear_token_sesion, verificar_o_quemar_tiempo
 from app.models.organizacion import Organizacion
 from app.models.usuario import Usuario
 from app.services import auditoria
+from app.services.credenciales import normalizar_email, usuarios_por_email
 
 
 @dataclass(frozen=True)
@@ -41,12 +42,84 @@ class ResultadoLogin:
     organizacion_id: uuid.UUID
 
 
+def _login_por_correo(db: Session, email: str, contrasena: str, ip: str) -> ResultadoLogin:
+    """Login sin indicar organización: se busca el correo en todas y se prueba
+    la contraseña contra cada cuenta activa que lo tenga. Una coincidencia
+    entra; ninguna es 401 genérico; varias (mismo correo y misma contraseña en
+    dos organizaciones) es 409 y el SPA pide el identificador de organización.
+
+    Cada intento corre al menos un bcrypt (señuelo si no hay cuentas): mismo
+    coste con correo inexistente que con contraseña mala (A.1.2). Los fallos
+    cuentan contra la IP y contra el correo, y se auditan en cada organización
+    donde el correo existe (si no existe en ninguna no hay a quién atribuirlo,
+    igual que con un slug inexistente)."""
+    clave_ip_global = f"login:ip:{ip}"
+    clave_correo = f"login:correo:{normalizar_email(email)}"
+    if limite_superado(clave_ip_global, limite=LIMITE_INTENTOS_IP_GLOBAL) or limite_superado(
+        clave_correo
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Demasiados intentos fallidos. Intenta de nuevo en unos minutos.",
+        )
+
+    candidatos = usuarios_por_email(db, email)
+    if not candidatos:
+        verificar_o_quemar_tiempo(contrasena, None)
+    aciertos = [
+        u for u in candidatos if verificar_o_quemar_tiempo(contrasena, u.contrasena_hash) and u.activo
+    ]
+
+    if len(aciertos) == 1:
+        usuario = aciertos[0]
+        limpiar(clave_correo)
+        auditoria.registrar(
+            db,
+            organizacion_id=usuario.organizacion_id,
+            accion="login",
+            entidad="sesion",
+            entidad_id=None,
+            usuario_id=usuario.id,
+            detalle={"ip": ip},
+        )
+        db.commit()
+        return ResultadoLogin(
+            token=crear_token_sesion(usuario.id, usuario.organizacion_id),
+            usuario_id=usuario.id,
+            organizacion_id=usuario.organizacion_id,
+        )
+
+    if len(aciertos) > 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Tu correo existe en más de una organización. Indica a cuál quieres entrar.",
+        )
+
+    registrar_intento(clave_correo)
+    registrar_intento(clave_ip_global)
+    for usuario in candidatos:
+        auditoria.registrar(
+            db,
+            organizacion_id=usuario.organizacion_id,
+            accion="login_fallido",
+            entidad="login_fallido",
+            usuario_id=usuario.id,
+            detalle={"ip": ip, "email": email},
+        )
+    db.commit()
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED, detail="Correo o contraseña incorrectos"
+    )
+
+
 def intentar_login(
-    db: Session, organizacion_slug: str, email: str, contrasena: str, ip: str
+    db: Session, organizacion_slug: str | None, email: str, contrasena: str, ip: str
 ) -> ResultadoLogin:
     """Levanta `HTTPException` (401 o 429) igual que hacía el endpoint
     original: cada llamador decide qué hacer con ella (el JSON la deja subir
     tal cual, la web la convierte en un formulario con error)."""
+    if not organizacion_slug or not organizacion_slug.strip():
+        return _login_por_correo(db, email, contrasena, ip)
     clave_ip_global = f"login:ip:{ip}"
 
     # Comprobada ANTES de resolver el slug, y sin depender de que la
@@ -103,9 +176,9 @@ def intentar_login(
             detail="Demasiados intentos fallidos. Intenta de nuevo en unos minutos.",
         )
 
-    usuario = (
-        db.query(Usuario).filter_by(organizacion_id=organizacion.id, email=email).one_or_none()
-    )
+    # Sin distinguir mayúsculas: el correo se teclea a mano (Ana@ == ana@).
+    encontrados = usuarios_por_email(db, email, organizacion.id)
+    usuario = encontrados[0] if encontrados else None
     contrasena_hash = usuario.contrasena_hash if usuario is not None else None
     credenciales_ok = verificar_o_quemar_tiempo(contrasena, contrasena_hash)
 
