@@ -40,19 +40,39 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.cookies import borrar_cookies_sesion, poner_cookie_csrf, poner_cookie_sesion
 from app.core.db import get_db
-from app.core.rate_limit import limite_superado, registrar_intento
+from app.core.rate_limit import limite_superado, limpiar, registrar_intento
 from app.core.red import ip_cliente
-from app.core.security import EXPIRACION_TOKEN, ActorActual, hash_contrasena, usuario_actual
+from app.core.security import (
+    EXPIRACION_TOKEN,
+    ActorActual,
+    actor_valido_y_activo,
+    crear_token_sesion,
+    hash_contrasena,
+    usuario_actual,
+    usuario_actual_verificado,
+    verificar_contrasena,
+)
 from app.models.organizacion import Organizacion
 from app.models.usuario import Usuario
+from datetime import datetime, timezone
+
 from app.schemas.auth import (
+    AceptarInvitacionRequest,
+    CambiarContrasenaRequest,
+    ConfigAccesoResponse,
+    ConsultarInvitacionRequest,
+    InvitacionInfoResponse,
     LoginRequest,
+    MensajeResponse,
+    OlvideRequest,
+    RestablecerRequest,
     RegistroRequest,
     RegistroResponse,
     TokenResponse,
     YoResponse,
 )
 from app.services import auditoria
+from app.services import credenciales
 from app.services.autenticacion import intentar_login
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -226,11 +246,192 @@ def logout(response: Response) -> None:
 @router.get("/yo", response_model=YoResponse, operation_id="obtener_actor_actual")
 def yo(actor: ActorActual = Depends(usuario_actual), db: Session = Depends(get_db)) -> YoResponse:
     usuario = db.get(Usuario, actor.usuario_id)
-    if usuario is None or usuario.organizacion_id != actor.organizacion_id:
+    # Revalida contra la base: usuario desactivado o sesión cortada por un
+    # cambio de contraseña no "restauran" sesión en el SPA.
+    if usuario is None or not actor_valido_y_activo(db, actor):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido o expirado")
+    organizacion = db.get(Organizacion, usuario.organizacion_id)
 
     return YoResponse(
         usuario_id=usuario.id,
         organizacion_id=usuario.organizacion_id,
         email=usuario.email,
+        nombre=usuario.nombre,
+        organizacion=organizacion.nombre if organizacion else None,
     )
+
+
+# --- Acceso por correo: invitación, recuperación y cambio de contraseña ------
+# Decisión: [[Acceso por correo — invitación y recuperación]] (bóveda).
+
+MENSAJE_OLVIDE = "Si el correo está registrado, te enviamos un enlace para elegir una contraseña nueva."
+MSG_LIMITE = "Demasiadas solicitudes desde esta dirección. Intenta de nuevo en unos minutos."
+
+
+def _limitar_ip(request: Request, prefijo: str, limite: int = 10) -> None:
+    clave = f"{prefijo}:ip:{ip_cliente(request)}"
+    if limite_superado(clave, limite=limite):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=MSG_LIMITE)
+    registrar_intento(clave)
+
+
+def _enlace(request: Request, ruta: str, token: str) -> str:
+    base = settings.url_publica.rstrip("/") or str(request.base_url).rstrip("/")
+    return f"{base}/app/#/{ruta}/{token}"
+
+
+def _abrir_sesion(response: Response, usuario: Usuario) -> TokenResponse:
+    token = crear_token_sesion(usuario.id, usuario.organizacion_id)
+    poner_cookie_sesion(response, token)
+    poner_cookie_csrf(response)
+    return TokenResponse(access_token=token, expira_en_segundos=int(EXPIRACION_TOKEN.total_seconds()))
+
+
+@router.get("/config", response_model=ConfigAccesoResponse, operation_id="configuracion_de_acceso")
+def configuracion() -> ConfigAccesoResponse:
+    """Lo que la pantalla de acceso necesita saber antes de iniciar sesión."""
+    return ConfigAccesoResponse(
+        registro_abierto=settings.registro_abierto,
+        correo_activo=settings.alertas_proveedor == "smtp",
+    )
+
+
+@router.post("/olvide", response_model=MensajeResponse, operation_id="solicitar_restablecer_contrasena")
+def olvide(payload: OlvideRequest, request: Request, db: Session = Depends(get_db)) -> MensajeResponse:
+    """Respuesta idéntica exista o no el correo (no revela quién tiene cuenta)."""
+    _limitar_ip(request, "olvide", limite=5)
+    limite_correo = f"olvide:correo:{credenciales.normalizar_email(payload.email)}"
+    if not limite_superado(limite_correo, limite=3):
+        registrar_intento(limite_correo)
+        for usuario in credenciales.usuarios_por_email(db, payload.email):
+            if not usuario.activo:
+                continue
+            token = credenciales.crear_token(
+                db,
+                organizacion_id=usuario.organizacion_id,
+                tipo="restablecer",
+                email=usuario.email,
+                usuario_id=usuario.id,
+            )
+            auditoria.registrar(
+                db,
+                organizacion_id=usuario.organizacion_id,
+                accion="solicitar_restablecer",
+                entidad="usuario",
+                entidad_id=usuario.id,
+                usuario_id=usuario.id,
+                detalle={"ip": ip_cliente(request)},
+            )
+            db.commit()
+            asunto, cuerpo = credenciales.correo_restablecer(_enlace(request, "restablecer", token))
+            credenciales.enviar(usuario.email, asunto, cuerpo)
+    return MensajeResponse(mensaje=MENSAJE_OLVIDE)
+
+
+@router.post("/restablecer", response_model=TokenResponse, operation_id="restablecer_contrasena")
+def restablecer(
+    payload: RestablecerRequest, request: Request, response: Response, db: Session = Depends(get_db)
+) -> TokenResponse:
+    _limitar_ip(request, "token", limite=20)
+    token = credenciales.buscar_vigente(db, payload.token, "restablecer", bloquear=True)
+    usuario = db.get(Usuario, token.usuario_id)
+    if usuario is None or not usuario.activo:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=credenciales.ENLACE_INVALIDO)
+    ahora = datetime.now(timezone.utc)
+    usuario.contrasena_hash = hash_contrasena(payload.contrasena)
+    usuario.sesiones_desde = ahora  # corta las sesiones anteriores
+    token.usado_en = ahora
+    auditoria.registrar(
+        db,
+        organizacion_id=usuario.organizacion_id,
+        accion="restablecer_contrasena",
+        entidad="usuario",
+        entidad_id=usuario.id,
+        usuario_id=usuario.id,
+        detalle={"ip": ip_cliente(request)},
+    )
+    db.commit()
+    return _abrir_sesion(response, usuario)
+
+
+@router.post(
+    "/invitacion", response_model=InvitacionInfoResponse, operation_id="consultar_invitacion"
+)
+def consultar_invitacion(
+    payload: ConsultarInvitacionRequest, request: Request, db: Session = Depends(get_db)
+) -> InvitacionInfoResponse:
+    """Qué se muestra en la pantalla de aceptar: a qué organización y con qué correo."""
+    _limitar_ip(request, "token", limite=20)
+    token = credenciales.buscar_vigente(db, payload.token, "invitacion")
+    organizacion = db.get(Organizacion, token.organizacion_id)
+    return InvitacionInfoResponse(
+        email=token.email, nombre=token.nombre, organizacion=organizacion.nombre
+    )
+
+
+@router.post(
+    "/aceptar-invitacion", response_model=TokenResponse, operation_id="aceptar_invitacion"
+)
+def aceptar_invitacion(
+    payload: AceptarInvitacionRequest,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    _limitar_ip(request, "token", limite=20)
+    token = credenciales.buscar_vigente(db, payload.token, "invitacion", bloquear=True)
+    if credenciales.usuarios_por_email(db, token.email, token.organizacion_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ese correo ya tiene cuenta. Inicia sesión.")
+    usuario = Usuario(
+        organizacion_id=token.organizacion_id,
+        email=token.email,
+        nombre=payload.nombre.strip(),
+        contrasena_hash=hash_contrasena(payload.contrasena),
+    )
+    db.add(usuario)
+    db.flush()
+    token.usado_en = datetime.now(timezone.utc)
+    auditoria.registrar(
+        db,
+        organizacion_id=usuario.organizacion_id,
+        accion="aceptar_invitacion",
+        entidad="usuario",
+        entidad_id=usuario.id,
+        usuario_id=usuario.id,
+        detalle={"ip": ip_cliente(request), "invitado_por": str(token.creado_por_usuario_id)},
+    )
+    db.commit()
+    return _abrir_sesion(response, usuario)
+
+
+@router.post(
+    "/cambiar-contrasena", response_model=TokenResponse, operation_id="cambiar_contrasena"
+)
+def cambiar_contrasena(
+    payload: CambiarContrasenaRequest,
+    request: Request,
+    response: Response,
+    actor: ActorActual = Depends(usuario_actual_verificado),
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    clave = f"cambiar:{actor.usuario_id}"
+    if limite_superado(clave):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=MSG_LIMITE)
+    usuario = db.get(Usuario, actor.usuario_id)
+    if not verificar_contrasena(payload.contrasena_actual, usuario.contrasena_hash):
+        registrar_intento(clave)
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="La contraseña actual no es correcta.")
+    limpiar(clave)
+    usuario.contrasena_hash = hash_contrasena(payload.contrasena_nueva)
+    usuario.sesiones_desde = datetime.now(timezone.utc)
+    auditoria.registrar(
+        db,
+        organizacion_id=usuario.organizacion_id,
+        accion="cambiar_contrasena",
+        entidad="usuario",
+        entidad_id=usuario.id,
+        usuario_id=usuario.id,
+        detalle={"ip": ip_cliente(request)},
+    )
+    db.commit()
+    return _abrir_sesion(response, usuario)

@@ -64,6 +64,11 @@ class Settings(BaseSettings):
     # default seguro es el que protege al que despliega sin leer esto.
     registro_abierto: bool = False
 
+    # URL pública de la API (p. ej. https://miapp.up.railway.app) para los
+    # enlaces de los correos de invitación y recuperación. Vacía = se usa la
+    # del propio request, que detrás del proxy de Railway puede ser http://.
+    url_publica: str = ""
+
     # Lista blanca de CORS para el SPA (C.2, Bloque C). Vacía = sin CORS, que
     # es el estado seguro por defecto: sin ningún origen en la lista, el
     # navegador bloquea la petición cross-origin antes de que llegue aquí.

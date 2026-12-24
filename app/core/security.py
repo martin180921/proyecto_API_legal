@@ -86,6 +86,7 @@ def crear_token_sesion(usuario_id: uuid.UUID, organizacion_id: uuid.UUID) -> str
     claims = {
         "sub": str(usuario_id),
         "org": str(organizacion_id),
+        "iat": int(ahora.timestamp()),
         "exp": ahora + EXPIRACION_TOKEN,
     }
     return jwt.encode(claims, settings.secret_key, algorithm=ALGORITMO_JWT)
@@ -99,6 +100,9 @@ class ActorActual:
 
     usuario_id: uuid.UUID
     organizacion_id: uuid.UUID
+    # `iat` del JWT (segundos); lo usa `actor_valido_y_activo` para cortar las
+    # sesiones anteriores a un cambio de contraseña.
+    emitido_en: int | None = None
 
 
 _METODOS_SEGUROS = {"GET", "HEAD", "OPTIONS"}
@@ -132,6 +136,7 @@ def usuario_actual(
         return ActorActual(
             usuario_id=uuid.UUID(claims["sub"]),
             organizacion_id=uuid.UUID(claims["org"]),
+            emitido_en=claims.get("iat"),
         )
     except (jwt.PyJWTError, KeyError, ValueError) as error:
         raise HTTPException(
@@ -147,11 +152,18 @@ def actor_valido_y_activo(db: Session, actor: ActorActual) -> bool:
     from app.models.usuario import Usuario
 
     usuario = db.get(Usuario, actor.usuario_id)
-    return (
-        usuario is not None
-        and usuario.organizacion_id == actor.organizacion_id
-        and usuario.activo
-    )
+    if (
+        usuario is None
+        or usuario.organizacion_id != actor.organizacion_id
+        or not usuario.activo
+    ):
+        return False
+    if usuario.sesiones_desde is not None:
+        # `iat` va en segundos enteros: se compara contra el corte truncado.
+        corte = int(usuario.sesiones_desde.timestamp())
+        if actor.emitido_en is None or actor.emitido_en < corte:
+            return False
+    return True
 
 
 def usuario_actual_verificado(

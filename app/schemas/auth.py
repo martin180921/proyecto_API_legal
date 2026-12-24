@@ -29,7 +29,11 @@ class RegistroResponse(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    organizacion: str = Field(min_length=1, max_length=255, description="Slug de la organización")
+    # Opcional: sin ella se busca el correo en todas las organizaciones y solo
+    # hace falta indicarla si el mismo correo y contraseña existen en varias.
+    organizacion: str | None = Field(
+        default=None, max_length=255, description="Slug de la organización (opcional)"
+    )
     email: str = Field(min_length=3, max_length=255)
     contrasena: str = Field(min_length=1, max_length=72)
 
@@ -44,3 +48,44 @@ class YoResponse(BaseModel):
     usuario_id: uuid.UUID
     organizacion_id: uuid.UUID
     email: str
+    nombre: str | None = None
+    organizacion: str | None = None
+
+
+class ConfigAccesoResponse(BaseModel):
+    registro_abierto: bool
+    correo_activo: bool = Field(description="Si el servidor envía correos de verdad")
+
+
+class OlvideRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+
+
+class RestablecerRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    contrasena: str = Field(min_length=8, max_length=72)
+
+
+class CambiarContrasenaRequest(BaseModel):
+    contrasena_actual: str = Field(min_length=1, max_length=72)
+    contrasena_nueva: str = Field(min_length=8, max_length=72)
+
+
+class ConsultarInvitacionRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class InvitacionInfoResponse(BaseModel):
+    email: str
+    nombre: str | None
+    organizacion: str
+
+
+class AceptarInvitacionRequest(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+    nombre: str = Field(min_length=1, max_length=255)
+    contrasena: str = Field(min_length=8, max_length=72)
+
+
+class MensajeResponse(BaseModel):
+    mensaje: str
