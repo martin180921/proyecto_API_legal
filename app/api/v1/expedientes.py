@@ -30,7 +30,8 @@ from app.schemas.expediente import (
     ExpedienteListaResponse,
     ExpedienteResponse,
 )
-from app.services import expedientes
+from app.services import expedientes, panel
+from app.services.grupos import Grupo
 from app.services.expedientes import OrdenExpedientes, ResponsableInvalido
 
 router = APIRouter(prefix="/expedientes", tags=["expedientes"])
@@ -80,6 +81,14 @@ def _obtener_o_404(
     return expediente
 
 
+def _poner_ultima_revision(db: Session, actor: ActorActual, items: list[Expediente]) -> None:
+    """Adjunta `ultima_revision` (atributo transitorio, no columna) a lo que
+    se va a serializar, con consultas en lote."""
+    estados = panel.ultima_revision_de(db, actor.organizacion_id, [e.id for e in items])
+    for e in items:
+        e.ultima_revision = estados.get(e.id)
+
+
 @router.post(
     "",
     response_model=ExpedienteResponse,
@@ -110,6 +119,7 @@ def listar(
     activo: bool | None = Query(default=None),
     seguimiento: Seguimiento | None = Query(default=None),
     tipo_proceso: TipoProceso | None = Query(default=None),
+    grupo: Grupo | None = Query(default=None),
     responsable_id: uuid.UUID | None = Query(default=None),
     ordenar: OrdenExpedientes = Query(default=OrdenExpedientes.CREADO_EN_DESC),
     limit: int = Query(default=LIMITE_POR_DEFECTO, ge=1, le=LIMITE_MAXIMO),
@@ -126,9 +136,11 @@ def listar(
         activo=activo,
         seguimiento=seguimiento,
         tipo_proceso=tipo_proceso,
+        grupo=grupo,
         responsable_id=responsable_id,
         ordenar=ordenar,
     )
+    _poner_ultima_revision(db, actor, items)
     return ExpedienteListaResponse(items=items, total=total, limit=limit, offset=offset)
 
 
@@ -138,7 +150,9 @@ def obtener(
     actor: ActorActual = Depends(usuario_actual_verificado),
     db: Session = Depends(get_db),
 ) -> Expediente:
-    return _obtener_o_404(db, actor.organizacion_id, expediente_id)
+    expediente = _obtener_o_404(db, actor.organizacion_id, expediente_id)
+    _poner_ultima_revision(db, actor, [expediente])
+    return expediente
 
 
 @router.patch(

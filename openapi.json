@@ -300,6 +300,22 @@
             }
           },
           {
+            "name": "grupo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Grupo"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grupo"
+            }
+          },
+          {
             "name": "responsable_id",
             "in": "query",
             "required": false,
@@ -824,6 +840,56 @@
           }
         }
       }
+    },
+    "/v1/panel": {
+      "get": {
+        "tags": [
+          "panel"
+        ],
+        "summary": "Obtener",
+        "operationId": "obtener_panel",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "dias",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 60,
+              "minimum": 1,
+              "default": 7,
+              "title": "Dias"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -858,6 +924,51 @@
           "offset"
         ],
         "title": "ActuacionListaResponse"
+      },
+      "ActuacionNueva": {
+        "properties": {
+          "fecha_actuacion": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Fecha Actuacion"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "anotacion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anotacion"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/TipoActuacion"
+          },
+          "requiere_atencion": {
+            "type": "boolean",
+            "title": "Requiere Atencion"
+          },
+          "con_documentos": {
+            "type": "boolean",
+            "title": "Con Documentos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fecha_actuacion",
+          "tipo",
+          "anotacion",
+          "categoria",
+          "requiere_atencion",
+          "con_documentos"
+        ],
+        "title": "ActuacionNueva"
       },
       "ActuacionResponse": {
         "properties": {
@@ -938,6 +1049,15 @@
           "con_documentos": {
             "type": "boolean",
             "title": "Con Documentos"
+          },
+          "categoria": {
+            "$ref": "#/components/schemas/TipoActuacion",
+            "readOnly": true
+          },
+          "requiere_atencion": {
+            "type": "boolean",
+            "title": "Requiere Atencion",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -952,9 +1072,57 @@
           "fecha_inicial",
           "fecha_final",
           "fecha_registro",
-          "con_documentos"
+          "con_documentos",
+          "categoria",
+          "requiere_atencion"
         ],
         "title": "ActuacionResponse"
+      },
+      "AtencionPanel": {
+        "properties": {
+          "expediente_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Expediente Id"
+          },
+          "identificador": {
+            "type": "string",
+            "title": "Identificador"
+          },
+          "grupo": {
+            "$ref": "#/components/schemas/Grupo"
+          },
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoRevision"
+          },
+          "detalle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detalle"
+          },
+          "revisado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Revisado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expediente_id",
+          "identificador",
+          "grupo",
+          "resultado",
+          "detalle",
+          "revisado_en"
+        ],
+        "title": "AtencionPanel",
+        "description": "Un expediente que la última corrida NO pudo dar por revisado."
       },
       "ClaseEventoHistorial": {
         "type": "string",
@@ -1502,6 +1670,20 @@
             },
             "type": "array",
             "title": "Partes Estructuradas"
+          },
+          "ultima_revision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UltimaRevision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grupo": {
+            "$ref": "#/components/schemas/Grupo",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -1520,7 +1702,8 @@
           "creado_en",
           "responsable_usuario_id",
           "procesos",
-          "partes_estructuradas"
+          "partes_estructuradas",
+          "grupo"
         ],
         "title": "ExpedienteResponse"
       },
@@ -1530,6 +1713,15 @@
           "rama_judicial"
         ],
         "title": "FuenteProceso"
+      },
+      "Grupo": {
+        "type": "string",
+        "enum": [
+          "civil",
+          "administrativo",
+          "contraloria"
+        ],
+        "title": "Grupo"
       },
       "HTTPValidationError": {
         "properties": {
@@ -1605,6 +1797,77 @@
         ],
         "title": "LoginRequest"
       },
+      "NovedadPanel": {
+        "properties": {
+          "expediente_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Expediente Id"
+          },
+          "identificador": {
+            "type": "string",
+            "title": "Identificador"
+          },
+          "grupo": {
+            "$ref": "#/components/schemas/Grupo"
+          },
+          "juzgado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Juzgado"
+          },
+          "despacho": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Despacho"
+          },
+          "detectada_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Detectada En"
+          },
+          "actuaciones": {
+            "items": {
+              "$ref": "#/components/schemas/ActuacionNueva"
+            },
+            "type": "array",
+            "title": "Actuaciones"
+          },
+          "actuaciones_total": {
+            "type": "integer",
+            "title": "Actuaciones Total"
+          },
+          "requiere_atencion": {
+            "type": "boolean",
+            "title": "Requiere Atencion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expediente_id",
+          "identificador",
+          "grupo",
+          "juzgado",
+          "despacho",
+          "detectada_en",
+          "actuaciones",
+          "actuaciones_total",
+          "requiere_atencion"
+        ],
+        "title": "NovedadPanel"
+      },
       "OrdenExpedientes": {
         "type": "string",
         "enum": [
@@ -1622,6 +1885,87 @@
           "conector"
         ],
         "title": "OrigenParte"
+      },
+      "PanelResponse": {
+        "properties": {
+          "ultima_corrida": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CorridaResumen"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vencida": {
+            "type": "boolean",
+            "title": "Vencida"
+          },
+          "corrida_esperada_para": {
+            "type": "string",
+            "format": "date",
+            "title": "Corrida Esperada Para"
+          },
+          "dias": {
+            "type": "integer",
+            "title": "Dias"
+          },
+          "desde": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Desde"
+          },
+          "total_activos": {
+            "type": "integer",
+            "title": "Total Activos"
+          },
+          "manuales": {
+            "type": "integer",
+            "title": "Manuales"
+          },
+          "conteo": {
+            "$ref": "#/components/schemas/ConteoResultados"
+          },
+          "novedades": {
+            "items": {
+              "$ref": "#/components/schemas/NovedadPanel"
+            },
+            "type": "array",
+            "title": "Novedades"
+          },
+          "novedades_total": {
+            "type": "integer",
+            "title": "Novedades Total"
+          },
+          "atencion": {
+            "items": {
+              "$ref": "#/components/schemas/AtencionPanel"
+            },
+            "type": "array",
+            "title": "Atencion"
+          },
+          "atencion_total": {
+            "type": "integer",
+            "title": "Atencion Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ultima_corrida",
+          "vencida",
+          "corrida_esperada_para",
+          "dias",
+          "desde",
+          "total_activos",
+          "manuales",
+          "conteo",
+          "novedades",
+          "novedades_total",
+          "atencion",
+          "atencion_total"
+        ],
+        "title": "PanelResponse"
       },
       "ParteResponse": {
         "properties": {
@@ -1975,6 +2319,24 @@
         ],
         "title": "Seguimiento"
       },
+      "TipoActuacion": {
+        "type": "string",
+        "enum": [
+          "auto",
+          "sentencia",
+          "traslado",
+          "requerimiento",
+          "estado",
+          "fijacion_en_lista",
+          "audiencia",
+          "mandamiento_de_pago",
+          "admision",
+          "inadmision",
+          "archivo",
+          "otro"
+        ],
+        "title": "TipoActuacion"
+      },
       "TipoIdentificador": {
         "type": "string",
         "enum": [
@@ -2015,6 +2377,76 @@
           "expira_en_segundos"
         ],
         "title": "TokenResponse"
+      },
+      "UltimaRevision": {
+        "properties": {
+          "revisado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Revisado En"
+          },
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoRevision"
+          },
+          "ultima_verificacion_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Verificacion En"
+          },
+          "ultima_novedad_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Novedad En"
+          },
+          "ultima_actuacion_fecha": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Actuacion Fecha"
+          },
+          "ultima_actuacion_tipo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Actuacion Tipo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revisado_en",
+          "resultado",
+          "ultima_verificacion_en",
+          "ultima_novedad_en",
+          "ultima_actuacion_fecha",
+          "ultima_actuacion_tipo"
+        ],
+        "title": "UltimaRevision",
+        "description": "Estado de revisión de un expediente (la «x» del Excel con su fecha).\nSolo viene en `GET /v1/expedientes` y `GET /v1/expedientes/{id}`; es\n`None` si el expediente nunca se ha revisado."
       },
       "UsuarioListaResponse": {
         "properties": {
