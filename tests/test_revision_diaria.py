@@ -4,6 +4,7 @@ import logging
 
 from sqlalchemy import select
 
+from app.services.revisor import lock_de_corrida
 from app.jobs.revision_diaria import correr
 from app.models.revision import Revision, ResultadoRevision
 from app.services import revisor
@@ -18,7 +19,9 @@ class FuenteCierra(FuenteFalsa):
 
 
 def _correr(db, engine, fuente):
-    return correr(crear_fuente=lambda: fuente, session_factory=lambda: db, motor=engine)
+    return correr(
+        crear_fuente=lambda: fuente, session_factory=lambda: db, motor=engine, dormir=lambda s: None
+    )
 
 
 def test_corrida_normal_sale_con_0_y_cierra_el_conector(db_session, engine, org, caplog):  # noqa: F811
@@ -92,3 +95,19 @@ def test_main_con_limite_invalido_sale_con_error():
 
     with pytest.raises(SystemExit):
         main(["--limite", "0"])
+
+
+def test_espera_a_que_suelten_el_lock(db_session, engine, org):  # noqa: F811
+    lock = lock_de_corrida(engine)
+    lock.__enter__()
+    esperas = []
+
+    def soltar(segundos):
+        esperas.append(segundos)
+        lock.__exit__(None, None, None)
+
+    f = FuenteFalsa()
+    assert correr(
+        crear_fuente=lambda: f, session_factory=lambda: db_session, motor=engine, dormir=soltar
+    ) == 0
+    assert len(esperas) == 1
