@@ -2,7 +2,7 @@
 `detalle`, `request_id`— para `ErrorDeDominio`, `RequestValidationError`,
 `HTTPException` y la excepción no controlada (`app/main.py`). También cubre
 `app/main.py::unhandled_exception_handler`, que discrimina por superficie
-(A.3.5): un 500 en `/v1` sigue siendo JSON; uno en `app/web` es una página
+(A.3.5): un 500 en `/v1` sigue siendo JSON; fuera de `/v1` es una página
 HTML mínima, sin la excepción real."""
 import pytest
 
@@ -84,21 +84,12 @@ def test_excepcion_no_controlada_en_la_api_sigue_devolviendo_json(client, monkey
     assert cuerpo["detail"] == "Error interno"  # alias de compatibilidad durante F1
 
 
-def test_excepcion_no_controlada_en_la_web_devuelve_html_sin_la_excepcion_real(client, monkeypatch):
-    registro, contrasena = _registrar(client)
-    login = client.post(
-        "/login",
-        data={
-            "organizacion": registro["organizacion_slug"],
-            "email": registro["email"],
-            "contrasena": contrasena,
-        },
-        follow_redirects=False,
-    )
-    assert login.status_code == 303
-    monkeypatch.setattr(expedientes, "listar", _explota)
+def test_excepcion_no_controlada_fuera_de_v1_devuelve_html_sin_la_excepcion_real(client, monkeypatch):
+    from app.main import app
 
-    respuesta = client.get("/expedientes")
+    monkeypatch.setattr(app, "openapi", _explota)
+
+    respuesta = client.get("/openapi.json")
 
     assert respuesta.status_code == 500
     assert respuesta.headers["content-type"].startswith("text/html")
@@ -219,26 +210,3 @@ def test_error_de_validacion_en_v1_lleva_detalle_por_campo(client):
     assert cuerpo["detalle"]
     assert any(item["campo"] == "contrasena" for item in cuerpo["detalle"])
     assert isinstance(cuerpo["detail"], list)  # alias de compatibilidad, formato Pydantic
-
-
-def test_error_de_validacion_fuera_de_v1_conserva_el_formato_por_defecto(client):
-    """Un `offset` inválido en `app/web` (`GET /expedientes?offset=-1`) sigue
-    respondiendo con el `{"detail": [...]}` de FastAPI: la validación ahí
-    nunca formó parte del contrato público de C.1."""
-    registro, contrasena = _registrar(client)
-    client.post(
-        "/login",
-        data={
-            "organizacion": registro["organizacion_slug"],
-            "email": registro["email"],
-            "contrasena": contrasena,
-        },
-        follow_redirects=False,
-    )
-
-    respuesta = client.get("/expedientes?offset=-1")
-
-    assert respuesta.status_code == 422
-    cuerpo = respuesta.json()
-    assert "codigo" not in cuerpo
-    assert isinstance(cuerpo["detail"], list)

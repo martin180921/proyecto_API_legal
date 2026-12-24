@@ -13,9 +13,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exception_handlers import (
     http_exception_handler as _http_exception_handler_por_defecto,
 )
-from fastapi.exception_handlers import (
-    request_validation_exception_handler as _validation_exception_handler_por_defecto,
-)
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -31,11 +28,10 @@ from app.api.v1.seguimiento import router as seguimiento_router
 from app.api.v1.usuarios import router as usuarios_router
 from app.core.config import settings
 from app.core.contexto import id_peticion_actual
+from app.core.cookies import borrar_cookies_sesion
 from app.core.errores import ErrorDeDominio, codigo_por_status
 from app.core.logging import configure_logging
 from app.core.red import ip_cliente
-from app.web.auth import NoAutenticadoWeb
-from app.web.router import router as web_router
 
 configure_logging()
 logger = logging.getLogger("api_legal")
@@ -75,7 +71,35 @@ app.include_router(seguimiento_router, prefix=settings.api_v1_prefix)
 app.include_router(usuarios_router, prefix=settings.api_v1_prefix)
 app.include_router(estado_fuentes_router, prefix=settings.api_v1_prefix)
 app.include_router(panel_router, prefix=settings.api_v1_prefix)
-app.include_router(web_router)
+
+
+# Rutas de la antigua interfaz HTML (retirada): quien tenga un marcador o una
+# pestaña abierta acaba en la pantalla equivalente del SPA.
+def _redirigir_al_spa(destino: str):
+    def redirigir() -> RedirectResponse:
+        return RedirectResponse(url=destino, status_code=status.HTTP_303_SEE_OTHER)
+
+    return redirigir
+
+
+for _ruta, _destino in (
+    ("/", "/app/"),
+    ("/login", "/app/"),
+    ("/expedientes", "/app/#/procesos"),
+    ("/expedientes/nuevo", "/app/#/nuevo"),
+):
+    app.add_api_route(
+        _ruta, _redirigir_al_spa(_destino), methods=["GET", "POST"], include_in_schema=False
+    )
+
+
+@app.post("/logout", include_in_schema=False)
+def logout_antiguo() -> RedirectResponse:
+    """Una pestaña vieja que pulsa «Salir» debe cerrar la sesión de verdad."""
+    respuesta = RedirectResponse(url="/app/", status_code=status.HTTP_303_SEE_OTHER)
+    borrar_cookies_sesion(respuesta)
+    return respuesta
+
 
 # SPA (repo `proyecto_API_legal_web`) servido desde el mismo origen bajo /app/:
 # la sesión no necesita dominio propio. `app/spa/` es el build copiado a mano
@@ -161,10 +185,7 @@ async def error_de_dominio_handler(request: Request, exc: ErrorDeDominio) -> JSO
 @app.exception_handler(RequestValidationError)
 async def validacion_handler(request: Request, exc: RequestValidationError):
     """422 de FastAPI/Pydantic con el mismo sobre que el resto de `/v1`
-    (C.1). Fuera de `/v1` (`app/web`, `/docs`...) se conserva el formato por
-    defecto: la validación ahí nunca formó parte del contrato público."""
-    if not request.url.path.startswith(settings.api_v1_prefix):
-        return await _validation_exception_handler_por_defecto(request, exc)
+    (C.1)."""
     detalle = [
         {"campo": ".".join(str(parte) for parte in error["loc"] if parte != "body"), "problema": error["msg"]}
         for error in exc.errors()
@@ -183,9 +204,7 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     """Traduce el `HTTPException` que el resto del código sigue lanzando a
     mano (auth, rate-limit, 404 de expedientes...) al mismo sobre (C.1).
     Fuera de `/v1` se conserva el comportamiento por defecto de
-    FastAPI/Starlette: `app/web` resuelve su propio `HTTPException` antes de
-    que llegue aquí (ver `procesar_login` en `app/web/router.py`) salvo
-    `NoAutenticadoWeb`, que tiene su propio handler."""
+    FastAPI/Starlette."""
     if not request.url.path.startswith(settings.api_v1_prefix):
         return await _http_exception_handler_por_defecto(request, exc)
     if isinstance(exc.detail, dict) and "codigo" in exc.detail:
@@ -199,13 +218,6 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     cuerpo = _cuerpo_error(codigo, mensaje, detalle)
     cuerpo["detail"] = exc.detail  # alias de compatibilidad durante F1 (C.1)
     return JSONResponse(status_code=exc.status_code, content=cuerpo, headers=exc.headers)
-
-
-@app.exception_handler(NoAutenticadoWeb)
-async def no_autenticado_web_handler(request: Request, exc: NoAutenticadoWeb) -> RedirectResponse:
-    """Sin cookie de sesión válida en `app/web`: redirige a `/login` en vez
-    del 401 JSON que usa la API — ver `app/web/auth.py`."""
-    return RedirectResponse(url="/login", status_code=303)
 
 
 _PAGINA_ERROR_WEB = """<!doctype html>
@@ -222,8 +234,7 @@ _PAGINA_ERROR_WEB = """<!doctype html>
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
     """JSON en `/v1` (contrato de la API); una página HTML mínima en el
-    resto (`app/web`, montada sin prefijo): un error ahí no debe enseñarle
-    JSON crudo al abogado. `/docs`, `/redoc` y `/openapi.json` no empiezan
+    resto: un error ahí no debe enseñarle JSON crudo al abogado. `/docs`, `/redoc` y `/openapi.json` no empiezan
     por `settings.api_v1_prefix` y caen del lado HTML — decisión tomada con
     Martin el 2026-08-20 (Bloque A4): un 500 ahí es rarísimo (son endpoints
     casi estáticos de FastAPI) y no vale la pena una segunda condición.

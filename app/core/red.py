@@ -1,8 +1,7 @@
-"""Resolución de la IP real del cliente, compartida por `app/api/v1/auth.py`
-y `app/web/router.py` (Bloque A1, 2026-08-16).
+"""Resolución de la IP real del cliente (Bloque A1, 2026-08-16).
 
 Extraída de `app/api/v1/auth.py`, donde nació el 2026-08-08 (arreglo #6):
-`app/web` reintrodujo `request.client.host` sin pasar por aquí al construirse
+`app/web` (la interfaz HTML, ya retirada) reintrodujo `request.client.host` sin pasar por aquí al construirse
 el 2026-08-15, porque el refactor que creó `app/web/` extrajo el núcleo del
 login (`app/services/autenticacion.py::intentar_login`) pero dejó la
 resolución de la IP en cada llamador. La lección: cuando se extrae un núcleo

@@ -56,6 +56,9 @@ class PanelResponse(BaseModel):
     total_activos: int
     # Activos con seguimiento manual: el sistema no los consulta.
     manuales: int
+    # Activos automáticos que todavía no tienen ninguna revisión (recién
+    # cargados): no cuentan como «sin novedad».
+    sin_primera_revision: int
     # De la última corrida (los revisados sin novedad son la «x» del Excel).
     conteo: ConteoResultados
     novedades: list[NovedadPanel]
