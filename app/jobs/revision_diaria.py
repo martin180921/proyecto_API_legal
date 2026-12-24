@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+import time
 from collections.abc import Callable
 
 from sqlalchemy.engine import Engine
@@ -38,6 +39,11 @@ from app.core.logging import configure_logging
 from app.services.revisor import CorridaEnCurso, ejecutar_corrida
 
 logger = logging.getLogger("api_legal.revision_diaria")
+
+# Una consulta pedida desde el panel usa el mismo lock unos segundos: la corrida
+# espera su turno en vez de perder el día. 20 x 30 s = 10 min.
+INTENTOS_LOCK = 20
+ESPERA_LOCK = 30.0
 
 
 def _conector_por_defecto() -> FuenteConsulta:
@@ -56,6 +62,7 @@ def correr(
     session_factory: Callable[[], Session] = SessionLocal,
     motor: Engine = engine,
     limite: int | None = None,
+    dormir: Callable[[float], None] = time.sleep,
 ) -> int:
     """Una corrida completa; devuelve el código de salida del proceso."""
     try:
@@ -64,7 +71,14 @@ def correr(
         logger.exception("revision_diaria: no se pudo crear el conector")
         return 1
     try:
-        resumen = ejecutar_corrida(session_factory, fuente, engine=motor, limite=limite)
+        for intento in range(INTENTOS_LOCK):
+            try:
+                resumen = ejecutar_corrida(session_factory, fuente, engine=motor, limite=limite)
+                break
+            except CorridaEnCurso:
+                if intento == INTENTOS_LOCK - 1:
+                    raise
+                dormir(ESPERA_LOCK)
     except CorridaEnCurso:
         logger.warning("revision_diaria: otra corrida tiene el lock; esta no corre")
         return 0

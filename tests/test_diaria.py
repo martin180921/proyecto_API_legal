@@ -22,3 +22,12 @@ def test_excepcion_en_un_paso_no_impide_el_otro():
 
     assert diaria.correr(paso_canario=revienta, paso_revision=lambda: 0) == 1
     assert diaria.correr(paso_canario=lambda: 0, paso_revision=lambda: 0) == 0
+
+
+def test_las_alertas_van_despues_de_la_revision():
+    llamados = []
+    paso = lambda nombre: lambda: llamados.append(nombre) or 0
+    assert diaria.correr(
+        paso_canario=paso("c"), paso_revision=paso("r"), paso_alertas=paso("a")
+    ) == 0
+    assert llamados == ["c", "r", "a"]
