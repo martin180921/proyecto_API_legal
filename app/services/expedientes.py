@@ -46,7 +46,13 @@ class ResponsableInvalido(Exception):
     un expediente con ese identificador», un mensaje falso."""
 
 
-def _validar_responsable(
+RESPUESTA_RESPONSABLE_INVALIDO = {
+    "codigo": "responsable_invalido",
+    "mensaje": "El responsable debe ser un usuario activo de la misma organización.",
+}
+
+
+def validar_responsable(
     db: Session, organizacion_id: uuid.UUID, responsable_id: uuid.UUID | None
 ) -> None:
     if responsable_id is None:
@@ -66,7 +72,20 @@ def crear(
     usuario_id: uuid.UUID,
     payload: ExpedienteCrear,
 ) -> Expediente:
-    _validar_responsable(db, organizacion_id, payload.responsable_usuario_id)
+    validar_responsable(db, organizacion_id, payload.responsable_usuario_id)
+    expediente = agregar(db, organizacion_id, usuario_id, payload)
+    db.commit()
+    return expediente
+
+
+def agregar(
+    db: Session,
+    organizacion_id: uuid.UUID,
+    usuario_id: uuid.UUID,
+    payload: ExpedienteCrear,
+    detalle: dict | None = None,
+) -> Expediente:
+    """El alta y su evento, sin `commit`. Quien llama ya validó al responsable."""
     expediente = Expediente(organizacion_id=organizacion_id, **payload.model_dump())
     db.add(expediente)
     db.flush()
@@ -78,8 +97,8 @@ def crear(
         entidad="expediente",
         entidad_id=expediente.id,
         usuario_id=usuario_id,
+        detalle=detalle,
     )
-    db.commit()
     return expediente
 
 
@@ -165,7 +184,7 @@ def actualizar(
 ) -> Expediente:
     cambios = payload.model_dump(exclude_unset=True)
     if "responsable_usuario_id" in cambios:
-        _validar_responsable(db, organizacion_id, cambios["responsable_usuario_id"])
+        validar_responsable(db, organizacion_id, cambios["responsable_usuario_id"])
     for campo, valor in cambios.items():
         setattr(expediente, campo, valor)
     db.flush()

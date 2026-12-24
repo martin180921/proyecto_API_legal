@@ -34,7 +34,11 @@ from app.schemas.expediente import (
 from app.connectors.base import FuenteConsulta
 from app.services import consulta_inmediata, expedientes, panel
 from app.services.grupos import Grupo
-from app.services.expedientes import OrdenExpedientes, ResponsableInvalido
+from app.services.expedientes import (
+    RESPUESTA_RESPONSABLE_INVALIDO,
+    OrdenExpedientes,
+    ResponsableInvalido,
+)
 
 router = APIRouter(prefix="/expedientes", tags=["expedientes"])
 
@@ -42,11 +46,6 @@ LIMITE_POR_DEFECTO = 20
 LIMITE_MAXIMO = 100
 
 _CONFLICTO_IDENTIFICADOR = "Ya existe un expediente con ese identificador en esta organización."
-
-_RESPUESTA_RESPONSABLE_INVALIDO = {
-    "codigo": "responsable_invalido",
-    "mensaje": "El responsable debe ser un usuario activo de la misma organización.",
-}
 
 # El mismo texto que da el validador Pydantic (`_validar_identificador` en
 # app/schemas/expediente.py): el cliente ve el mismo error tanto si lo atrapa
@@ -113,7 +112,7 @@ def crear(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=_RESPUESTA_RESPONSABLE_INVALIDO,
+            detail=RESPUESTA_RESPONSABLE_INVALIDO,
         )
     except IntegrityError as error:
         db.rollback()
@@ -180,7 +179,7 @@ def actualizar(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=_RESPUESTA_RESPONSABLE_INVALIDO,
+            detail=RESPUESTA_RESPONSABLE_INVALIDO,
         )
     except IntegrityError as error:
         db.rollback()

@@ -68,6 +68,9 @@ LECTURAS = {
 ESCRITURAS = {
     ("POST", "/v1/expedientes"),  # test_expedientes: responsable de otra organización
     ("POST", "/v1/usuarios/invitaciones"),  # abajo
+    ("POST", "/v1/expedientes/importacion"),  # test_importacion
+    ("POST", "/v1/expedientes/importacion/lista"),  # test_importacion
+    ("POST", "/v1/expedientes/importacion/excel"),  # test_importacion
     ("POST", "/v1/auth/cambiar-contrasena"),  # solo la propia; no recibe id
 }
 

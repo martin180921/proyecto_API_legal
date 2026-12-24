@@ -22,6 +22,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from app.api.v1.auth import router as auth_router
 from app.api.v1.estado_fuentes import router as estado_fuentes_router
 from app.api.v1.expedientes import router as expedientes_router
+from app.api.v1.importacion import router as importacion_router
 from app.api.v1.health import router as health_router
 from app.api.v1.panel import router as panel_router
 from app.api.v1.seguimiento import router as seguimiento_router
@@ -66,6 +67,7 @@ app.add_middleware(
 
 app.include_router(health_router, prefix=settings.api_v1_prefix)
 app.include_router(auth_router, prefix=settings.api_v1_prefix)
+app.include_router(importacion_router, prefix=settings.api_v1_prefix)
 app.include_router(expedientes_router, prefix=settings.api_v1_prefix)
 app.include_router(seguimiento_router, prefix=settings.api_v1_prefix)
 app.include_router(usuarios_router, prefix=settings.api_v1_prefix)

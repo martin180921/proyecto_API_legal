@@ -411,6 +411,169 @@
         ]
       }
     },
+    "/v1/expedientes/importacion/lista": {
+      "post": {
+        "tags": [
+          "importacion"
+        ],
+        "summary": "Previsualizar Lista",
+        "description": "Qué se cargaría de una lista pegada. No guarda nada.",
+        "operationId": "previsualizar_lista",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ListaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaPreviaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/expedientes/importacion/excel": {
+      "post": {
+        "tags": [
+          "importacion"
+        ],
+        "summary": "Previsualizar Excel",
+        "description": "Qué se cargaría de una hoja de un `.xlsx` (el archivo es el cuerpo de la\npetición). No guarda nada, tampoco el archivo.",
+        "operationId": "previsualizar_excel",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hoja",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Por defecto, la primera",
+              "title": "Hoja"
+            },
+            "description": "Por defecto, la primera"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VistaPreviaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/expedientes/importacion": {
+      "post": {
+        "tags": [
+          "importacion"
+        ],
+        "summary": "Importar",
+        "description": "Guarda los procesos confirmados (hasta 300), todos de seguimiento\nautomático. Los que ya existían se omiten y se dicen.",
+        "operationId": "importar_expedientes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportarResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/expedientes": {
       "post": {
         "tags": [
@@ -1772,6 +1935,16 @@
         ],
         "title": "EstadoFuentesResponse"
       },
+      "EstadoItem": {
+        "type": "string",
+        "enum": [
+          "nuevo",
+          "ya_existe",
+          "repetido",
+          "sin_radicado"
+        ],
+        "title": "EstadoItem"
+      },
       "EstadoProcesoFuente": {
         "type": "string",
         "enum": [
@@ -2293,6 +2466,57 @@
         ],
         "title": "HistorialResponse"
       },
+      "ImportarRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemImportar"
+            },
+            "type": "array",
+            "maxItems": 300,
+            "minItems": 1,
+            "title": "Items"
+          },
+          "responsable_usuario_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responsable Usuario Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ImportarRequest"
+      },
+      "ImportarResponse": {
+        "properties": {
+          "creados": {
+            "type": "integer",
+            "title": "Creados"
+          },
+          "omitidos": {
+            "items": {
+              "$ref": "#/components/schemas/Omitido"
+            },
+            "type": "array",
+            "title": "Omitidos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "creados",
+          "omitidos"
+        ],
+        "title": "ImportarResponse"
+      },
       "InvitacionInfoResponse": {
         "properties": {
           "email": {
@@ -2381,6 +2605,174 @@
           "email"
         ],
         "title": "InvitarRequest"
+      },
+      "ItemImportar": {
+        "properties": {
+          "identificador": {
+            "type": "string",
+            "pattern": "^[0-9]{23}$",
+            "title": "Identificador"
+          },
+          "tipo_proceso": {
+            "$ref": "#/components/schemas/TipoProceso"
+          },
+          "juzgado": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Juzgado"
+          },
+          "partes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partes"
+          },
+          "ultima_actuacion_al_importar": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Actuacion Al Importar"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "identificador",
+          "tipo_proceso"
+        ],
+        "title": "ItemImportar"
+      },
+      "ItemVistaPrevia": {
+        "properties": {
+          "fila": {
+            "type": "integer",
+            "title": "Fila",
+            "description": "Fila del Excel o línea de la lista"
+          },
+          "texto": {
+            "type": "string",
+            "title": "Texto",
+            "description": "Lo que se leyó, para reconocer la fila"
+          },
+          "identificador": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identificador"
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoItem"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo",
+            "description": "Por qué no se puede cargar; para mostrar tal cual"
+          },
+          "tipo_proceso": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TipoProceso"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Propuesto; `null` si no se pudo deducir"
+          },
+          "juzgado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Juzgado"
+          },
+          "partes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partes"
+          },
+          "ultima_actuacion_al_importar": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ultima Actuacion Al Importar"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fila",
+          "texto",
+          "identificador",
+          "estado",
+          "motivo",
+          "tipo_proceso",
+          "juzgado",
+          "partes",
+          "ultima_actuacion_al_importar"
+        ],
+        "title": "ItemVistaPrevia"
+      },
+      "ListaRequest": {
+        "properties": {
+          "texto": {
+            "type": "string",
+            "maxLength": 200000,
+            "minLength": 1,
+            "title": "Texto",
+            "description": "Un radicado por línea; admite filas pegadas de Excel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "texto"
+        ],
+        "title": "ListaRequest"
       },
       "LoginRequest": {
         "properties": {
@@ -2515,6 +2907,24 @@
           "email"
         ],
         "title": "OlvideRequest"
+      },
+      "Omitido": {
+        "properties": {
+          "identificador": {
+            "type": "string",
+            "title": "Identificador"
+          },
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          }
+        },
+        "type": "object",
+        "required": [
+          "identificador",
+          "motivo"
+        ],
+        "title": "Omitido"
       },
       "OrdenExpedientes": {
         "type": "string",
@@ -3220,6 +3630,48 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VistaPreviaResponse": {
+        "properties": {
+          "hojas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hojas",
+            "description": "Hojas del Excel; vacío si fue una lista"
+          },
+          "hoja": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hoja"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemVistaPrevia"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "nuevos": {
+            "type": "integer",
+            "title": "Nuevos"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hojas",
+          "hoja",
+          "items",
+          "nuevos"
+        ],
+        "title": "VistaPreviaResponse"
       },
       "YoResponse": {
         "properties": {
