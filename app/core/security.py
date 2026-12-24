@@ -20,7 +20,7 @@ Hasta A5.1 se aplicaba solo a las rutas que **mutan** datos, y las de solo
 lectura se quedaban con `usuario_actual` (sin SELECT extra), asumiendo que el
 coste de que un token revocado siga *leyendo* unas horas era menor que el de
 que siga *escribiendo*. Martin decidió el 2026-09-22 extenderlo también a
-lectura (`GET /v1/expedientes`, la lista y el alta en `app/web`): un SELECT
+lectura (`GET /v1/expedientes`): un SELECT
 por PK de más en cada lectura, a cambio de que desactivar a alguien le corte
 el acceso de inmediato, no en hasta 8 horas.
 """

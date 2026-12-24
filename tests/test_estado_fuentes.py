@@ -1,7 +1,7 @@
 """`GET /v1/estado-fuentes` (P6): última corrida, conteo por resultado y los
 `no_verificado` con su motivo, con tenancy."""
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
@@ -10,6 +10,7 @@ from app.models.expediente import Expediente, Seguimiento, TipoIdentificador, Ti
 from app.models.proceso_fuente import FuenteProceso
 from app.models.revision import ResultadoRevision, Revision
 from app.models.usuario import Usuario
+from app.services.estado_fuentes import corrida_esperada_para, esta_vencida
 
 BASE = datetime(2026, 10, 6, 6, 0, tzinfo=timezone.utc)
 
@@ -148,11 +149,6 @@ def test_limit_fuera_de_rango_devuelve_422_con_codigo_estable(client):
 
 
 # --- `vencida`: la corrida de hoy no existe y lo que se ve es lo de ayer ---
-
-from datetime import date  # noqa: E402
-
-from app.services.estado_fuentes import corrida_esperada_para, esta_vencida  # noqa: E402
-
 
 def _utc(y, m, d, h):
     return datetime(y, m, d, h, 0, tzinfo=timezone.utc)

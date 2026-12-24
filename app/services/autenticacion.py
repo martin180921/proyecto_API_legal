@@ -1,11 +1,5 @@
-"""Núcleo del login, compartido entre `/v1/auth/login` (JSON, header
-`Authorization: Bearer`) y `app/web` (cookie httpOnly con el mismo JWT).
-
-Extraído de `app/api/v1/auth.py` al construir `app/web/` (Etapa Entrada,
-S3–4): la alternativa era reimplementar rate-limit + verificación de
-contraseña + auditoría una segunda vez para la superficie web, y duplicar
-código security-sensitive es exactamente el tipo de divergencia que este
-proyecto no se puede permitir en auth.
+"""Núcleo del login de `/v1/auth/login`: rate-limit, verificación de
+contraseña y auditoría.
 
 Bloque A1 (2026-08-16) cerró el oráculo de temporización (A.1.2): los tres
 caminos de fallo —organización inexistente, usuario inexistente, contraseña
@@ -30,7 +24,6 @@ from app.core.rate_limit import (
 )
 from app.core.security import crear_token_sesion, verificar_o_quemar_tiempo
 from app.models.organizacion import Organizacion
-from app.models.usuario import Usuario
 from app.services import auditoria
 from app.services.credenciales import normalizar_email, usuarios_por_email
 
@@ -115,9 +108,7 @@ def _login_por_correo(db: Session, email: str, contrasena: str, ip: str) -> Resu
 def intentar_login(
     db: Session, organizacion_slug: str | None, email: str, contrasena: str, ip: str
 ) -> ResultadoLogin:
-    """Levanta `HTTPException` (401 o 429) igual que hacía el endpoint
-    original: cada llamador decide qué hacer con ella (el JSON la deja subir
-    tal cual, la web la convierte en un formulario con error)."""
+    """Levanta `HTTPException` (401, 409 o 429)."""
     if not organizacion_slug or not organizacion_slug.strip():
         return _login_por_correo(db, email, contrasena, ip)
     clave_ip_global = f"login:ip:{ip}"

@@ -1,7 +1,7 @@
 """Cookie de sesión y token CSRF (C.3, Bloque C).
 
 La cookie `sesion` (httpOnly) lleva el mismo JWT que el header `Authorization:
-Bearer`; la usan `app/web` y el SPA servido bajo `/app/`. Con cookie, toda
+Bearer`; la usa el SPA servido bajo `/app/`. Con cookie, toda
 mutación exige doble envío: la cookie `csrf` (legible por JS, no httpOnly) debe
 llegar igual en la cabecera `X-CSRF-Token`. Con Bearer no hay cookie ambiente
 que un tercero pueda aprovechar, así que no se exige.
