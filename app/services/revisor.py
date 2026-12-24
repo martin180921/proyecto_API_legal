@@ -252,7 +252,7 @@ def revisar_expediente(
     *,
     organizacion_id: uuid.UUID,
     expediente_id: uuid.UUID,
-    corrida_id: uuid.UUID,
+    corrida_id: uuid.UUID | None,
     ahora: datetime,
     dias_quietud: int = DIAS_QUIETUD,
 ) -> ResultadoRevision:

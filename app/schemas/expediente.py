@@ -124,6 +124,12 @@ class ExpedienteResponse(BaseModel):
         return grupo_de(self.tipo_identificador, self.tipo_proceso)
 
 
+class ConsultaResponse(BaseModel):
+    resultado: ResultadoRevision
+    mensaje: str  # para mostrar tal cual al usuario
+    actuaciones_total: int
+
+
 class ExpedienteListaResponse(BaseModel):
     items: list[ExpedienteResponse]
     total: int

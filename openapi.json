@@ -775,6 +775,55 @@
         }
       }
     },
+    "/v1/expedientes/{expediente_id}/consultar": {
+      "post": {
+        "tags": [
+          "expedientes"
+        ],
+        "summary": "Consultar",
+        "description": "Consulta la Rama Judicial ahora para este proceso (tarda unos segundos).",
+        "operationId": "consultar_expediente",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "expediente_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Expediente Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsultaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/expedientes/{expediente_id}/actuaciones": {
       "get": {
         "tags": [
@@ -1555,6 +1604,28 @@
           "correo_activo"
         ],
         "title": "ConfigAccesoResponse"
+      },
+      "ConsultaResponse": {
+        "properties": {
+          "resultado": {
+            "$ref": "#/components/schemas/ResultadoRevision"
+          },
+          "mensaje": {
+            "type": "string",
+            "title": "Mensaje"
+          },
+          "actuaciones_total": {
+            "type": "integer",
+            "title": "Actuaciones Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "resultado",
+          "mensaje",
+          "actuaciones_total"
+        ],
+        "title": "ConsultaResponse"
       },
       "ConsultarInvitacionRequest": {
         "properties": {

@@ -25,12 +25,14 @@ from app.core.db import get_db
 from app.core.security import ActorActual, usuario_actual_verificado
 from app.models.expediente import Expediente, Seguimiento, TipoProceso
 from app.schemas.expediente import (
+    ConsultaResponse,
     ExpedienteActualizar,
     ExpedienteCrear,
     ExpedienteListaResponse,
     ExpedienteResponse,
 )
-from app.services import expedientes, panel
+from app.connectors.base import FuenteConsulta
+from app.services import consulta_inmediata, expedientes, panel
 from app.services.grupos import Grupo
 from app.services.expedientes import OrdenExpedientes, ResponsableInvalido
 
@@ -190,3 +192,34 @@ def archivar(
 ) -> Expediente:
     expediente = _obtener_o_404(db, actor.organizacion_id, expediente_id)
     return expedientes.archivar(db, actor.organizacion_id, actor.usuario_id, expediente)
+
+
+def fuente_de_consulta() -> FuenteConsulta:
+    """Aparte para que las pruebas pongan una fuente falsa."""
+    fuente = consulta_inmediata.crear_fuente()
+    try:
+        yield fuente
+    finally:
+        fuente.close()
+
+
+@router.post(
+    "/{expediente_id}/consultar", response_model=ConsultaResponse, operation_id="consultar_expediente"
+)
+def consultar(
+    expediente_id: uuid.UUID,
+    actor: ActorActual = Depends(usuario_actual_verificado),
+    db: Session = Depends(get_db),
+    fuente: FuenteConsulta = Depends(fuente_de_consulta),
+) -> ConsultaResponse:
+    """Consulta la Rama Judicial ahora para este proceso (tarda unos segundos)."""
+    expediente = _obtener_o_404(db, actor.organizacion_id, expediente_id)
+    try:
+        r = consulta_inmediata.consultar(
+            db, actor.organizacion_id, actor.usuario_id, expediente, fuente
+        )
+    except consulta_inmediata.ConsultaNoPosible as error:
+        raise HTTPException(status_code=error.status, detail=error.mensaje)
+    return ConsultaResponse(
+        resultado=r.resultado, mensaje=r.mensaje, actuaciones_total=r.actuaciones_total
+    )
