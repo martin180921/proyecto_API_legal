@@ -133,6 +133,7 @@ def test_panel_novedades_atencion_y_constancia(client, db_session):
 
     assert j["total_activos"] == 7  # e1..e5, contraloría, viejo
     assert j["manuales"] == 1
+    assert j["sin_primera_revision"] == 0
     assert j["conteo"]["sin_novedad"] == 1 and j["conteo"]["con_novedad"] == 3
     assert j["ultima_corrida"]["total"] == 6
     assert j["novedades_total"] == 2
@@ -198,7 +199,7 @@ def test_lista_trae_grupo_y_ultima_revision_y_filtra_por_grupo(client, db_sessio
     for grupo, esperado in (("civil", civil), ("administrativo", adm), ("contraloria", contra)):
         items = client.get(f"/v1/expedientes?grupo={grupo}", headers=h).json()["items"]
         assert [i["id"] for i in items] == [str(esperado.id)]
-    assert client.get("/v1/expedientes?grupo=laboral", headers=h).status_code == 422
+    assert client.get("/v1/expedientes?grupo=inexistente", headers=h).status_code == 422
 
     detalle = client.get(f"/v1/expedientes/{civil.id}", headers=h).json()
     assert detalle["grupo"] == "civil" and detalle["ultima_revision"]["resultado"] == "sin_novedad"

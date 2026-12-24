@@ -2157,7 +2157,8 @@
         "enum": [
           "civil",
           "administrativo",
-          "contraloria"
+          "contraloria",
+          "laboral"
         ],
         "title": "Grupo"
       },
@@ -2480,6 +2481,10 @@
             "type": "integer",
             "title": "Manuales"
           },
+          "sin_primera_revision": {
+            "type": "integer",
+            "title": "Sin Primera Revision"
+          },
           "conteo": {
             "$ref": "#/components/schemas/ConteoResultados"
           },
@@ -2515,6 +2520,7 @@
           "desde",
           "total_activos",
           "manuales",
+          "sin_primera_revision",
           "conteo",
           "novedades",
           "novedades_total",
@@ -2929,7 +2935,8 @@
         "type": "string",
         "enum": [
           "civil",
-          "administrativo"
+          "administrativo",
+          "laboral"
         ],
         "title": "TipoProceso"
       },

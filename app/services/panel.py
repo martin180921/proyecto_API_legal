@@ -106,6 +106,24 @@ def obtener(
         or 0
     )
 
+    sin_primera_revision = (
+        db.scalar(
+            select(func.count())
+            .select_from(Expediente)
+            .where(
+                *activos,
+                Expediente.seguimiento == Seguimiento.AUTOMATICO,
+                ~select(Revision.id)
+                .where(
+                    Revision.organizacion_id == Expediente.organizacion_id,
+                    Revision.expediente_id == Expediente.id,
+                )
+                .exists(),
+            )
+        )
+        or 0
+    )
+
     # --- Novedades: expedientes activos con una revisión `con_novedad` en la ventana.
     con_novedad = (
         select(
@@ -231,6 +249,7 @@ def obtener(
         desde=desde,
         total_activos=total_activos,
         manuales=manuales,
+        sin_primera_revision=sin_primera_revision,
         conteo=(
             estado.ultima_corrida.resultados if estado.ultima_corrida else ConteoResultados()
         ),

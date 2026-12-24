@@ -69,6 +69,7 @@ from app.models.base import TenantMixin
 class TipoProceso(str, enum.Enum):
     CIVIL = "civil"
     ADMINISTRATIVO = "administrativo"
+    LABORAL = "laboral"
 
 
 class TipoIdentificador(str, enum.Enum):
