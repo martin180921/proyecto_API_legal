@@ -3,11 +3,13 @@ import re
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
+from app.models.revision import ResultadoRevision
 from app.models.expediente import Seguimiento, TipoIdentificador, TipoProceso
 from app.schemas.parte import ParteResponse
 from app.schemas.proceso_fuente import ProcesoFuenteResponse
+from app.services.grupos import Grupo, grupo_de
 
 _PATRON_RADICADO_UNIFICADO = re.compile(r"^\d{23}$")
 
@@ -79,6 +81,19 @@ class ExpedienteActualizar(BaseModel):
         return self
 
 
+class UltimaRevision(BaseModel):
+    """Estado de revisión de un expediente (la «x» del Excel con su fecha).
+    Solo viene en `GET /v1/expedientes` y `GET /v1/expedientes/{id}`; es
+    `None` si el expediente nunca se ha revisado."""
+
+    revisado_en: datetime
+    resultado: ResultadoRevision
+    ultima_verificacion_en: datetime | None
+    ultima_novedad_en: datetime | None
+    ultima_actuacion_fecha: datetime | None
+    ultima_actuacion_tipo: str | None
+
+
 class ExpedienteResponse(BaseModel):
     id: uuid.UUID
     organizacion_id: uuid.UUID
@@ -99,8 +114,14 @@ class ExpedienteResponse(BaseModel):
     # Solo lectura, mismo criterio (C.5, Bloque C): tabla estructurada de
     # partes (A.2.2), aparte del texto libre `partes` de arriba.
     partes_estructuradas: list[ParteResponse]
+    ultima_revision: UltimaRevision | None = None
 
     model_config = {"from_attributes": True}
+
+    @computed_field
+    @property
+    def grupo(self) -> Grupo:
+        return grupo_de(self.tipo_identificador, self.tipo_proceso)
 
 
 class ExpedienteListaResponse(BaseModel):

@@ -9,10 +9,11 @@ import uuid
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
 
 from app.models.proceso_fuente import FuenteProceso
 from app.models.revision import ResultadoRevision
+from app.services.clasificador import TipoActuacion, clasificar, requiere_atencion
 
 
 class ActuacionResponse(BaseModel):
@@ -29,6 +30,17 @@ class ActuacionResponse(BaseModel):
     fecha_final: datetime | None
     fecha_registro: datetime | None
     con_documentos: bool
+
+    # Calculados al leer (no se persisten): ver `app/services/clasificador.py`.
+    @computed_field
+    @property
+    def categoria(self) -> TipoActuacion:
+        return clasificar(self.tipo, self.anotacion)
+
+    @computed_field
+    @property
+    def requiere_atencion(self) -> bool:
+        return requiere_atencion(self.categoria)
 
 
 class ActuacionListaResponse(BaseModel):

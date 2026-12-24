@@ -103,3 +103,20 @@ def clasificar(tipo: str, anotacion: str | None = None) -> TipoActuacion:
         texto_anotacion = _NEGACIONES.sub(" ", normalizar(anotacion))
         return _buscar(texto_anotacion, _REGLAS_ANOTACION) or TipoActuacion.AUTO
     return TipoActuacion.OTRO
+
+
+# Categorías que casi siempre piden que el abogado haga algo o mire un plazo.
+_QUE_PIDEN_ATENCION = frozenset(
+    {
+        TipoActuacion.SENTENCIA,
+        TipoActuacion.AUDIENCIA,
+        TipoActuacion.REQUERIMIENTO,
+        TipoActuacion.TRASLADO,
+        TipoActuacion.MANDAMIENTO_DE_PAGO,
+        TipoActuacion.INADMISION,
+    }
+)
+
+
+def requiere_atencion(categoria: TipoActuacion) -> bool:
+    return categoria in _QUE_PIDEN_ATENCION
